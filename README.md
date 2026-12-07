@@ -1,12 +1,39 @@
 # KaririCode WebSocket
 
-An RFC 6455 WebSocket server for PHP 8.4: strict frame parsing and handshake,
-the closing handshake, a connection pool, a single-process event loop, and
-the bridge that lets [kariricode/router](https://github.com/KaririCode-PHP/router)
-choose a handler by path. Every rule a client can break is checked, with
-the close code RFC 6455 names.
-
 [![CI](https://github.com/KaririCode-PHP/websocket/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/websocket/actions/workflows/ci.yml)
+[![Packagist](https://img.shields.io/packagist/v/kariricode/websocket)](https://packagist.org/packages/kariricode/websocket)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
+
+RFC 6455 WebSocket server with strict frame parsing and handshake, the closing handshake, a connection pool and routing.
+
+A single-process event loop serves the connections, and the bridge to
+[kariricode/router](https://github.com/KaririCode-PHP/router) chooses a handler
+by path. Every rule a client can break is checked, with the close code RFC 6455
+names.
+
+## Contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Connections](#connections)
+- [Routing](#routing)
+- [Limits](#limits)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Requirements
+
+Requires PHP 8.4. ext-openssl is suggested for `Integration\TlsContext`.
 
 ## Installation
 
@@ -14,9 +41,7 @@ the close code RFC 6455 names.
 composer require kariricode/websocket
 ```
 
-Requires PHP 8.4. ext-openssl is suggested for `Integration\TlsContext`.
-
-## A server
+## Usage
 
 ```php
 use KaririCode\WebSocket\Contract\Connection;
@@ -131,6 +156,19 @@ from block 1800–1899 (prefix `WS`):
 Messages name the rule that failed and never repeat a value the client sent;
 a refused handshake gets a fixed response.
 
+## Conformance
+
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | V4.3.3 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 1 |
+| Error codes | WS 1800–1899 |
+
+The ASVS 5.0 requirements, one by one, with the tests behind them:
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map). The quality gates and their
+latest results: [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+
 ## Development
 
 ```bash
@@ -154,6 +192,22 @@ composer security   # composer audit (runtime and toolchain), secret scan
 | [Quality report](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 gates and deviations |
 | [Security policy](SECURITY.md) | reporting, threat model |
 
+## Security
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
+please do not open a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the code rules.
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/websocket/issues); pull
+requests must pass `composer check`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE) © Kariri PHP Framework
