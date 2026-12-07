@@ -44,10 +44,21 @@ Out of scope, by design:
 - permessage-deflate and other extensions: not implemented, so reserved
   bits must be zero.
 
-## ASVS 5.0, level 1
+## ASVS 5.0 requirement map
 
-The relevant requirements are WebSocket origin validation, input
-validation at the protocol boundary (handshake fields, frame headers,
-UTF-8), resource limits against denial of service, and error messages
-that do not reflect input; the threat model above maps them. The package
-stores no credentials and keeps no sessions beyond open connections.
+The target is level 1; level 2 rows are listed where the package already
+helps. ASVS verifies applications, so each row names what the package does
+and what stays with the application; the threat model above gives the
+reasoning. The package stores no credentials and keeps no sessions beyond
+open connections. Requirement texts:
+[OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0).
+
+| Requirement | Level | What the package does | Left to the application | Evidence |
+|---|---|---|---|---|
+| V2.2.1 input validation | 1 | handshake fields: the request line must be exactly `GET <target> HTTP/1.1`, and a repeated Host, Origin, Key or Version, a field without a colon or control characters are refused with 400 (1824, 1831); frames: unmasked client frames, reserved bits and opcodes, oversized or fragmented control frames, non-minimal lengths and a 64-bit length with the top bit set are refused with 1002 (1800–1807); text and close reasons that are not UTF-8 get 1007 | — | `aMalformedRequestIsRefused`, `anInvalidHandshakeIsRefused`, `aBrokenRuleFailsWithItsCodeAndCloseCode`, `textThatIsNotUtf8IsInvalidPayload`, `aReasonThatIsNotUtf8IsInvalidPayload` |
+| V4.4.1 WSS | 1 | `Integration\TlsContext` carries the TLS configuration when the application's loop terminates TLS | terminate TLS at a reverse proxy or with `TlsContext`; never serve `ws://` | `theTlsContextCarriesTheConfigurationWithoutCompression` |
+| V4.4.2 Origin check | 2 | `HandshakeNegotiator(allowedOrigins: [...])` refuses other origins with 403 (1830), comparing without regard to case | list the application's origins | `theOriginAllowListIsEnforced` |
+| V4.4.3, V4.4.4 WebSocket session tokens | 2 | `HandshakeRequest` exposes the cookies and headers of the handshake | authenticate in `onOpen` from the HTTPS session or a dedicated token, and close the connection when that fails | threat model (out of scope) |
+| V15.2.2 resource-demanding functionality | 2 | the handshake head is capped at 8192 bytes (431, 1820); frame and message lengths are checked against `maxPayloadSize` and `maxMessageSize` before the payload arrives (1009); a client that stops reading is dropped above `maxBufferedOutput` (16 MiB); a client that ignores Close is dropped after `closeTimeout` | limit connections and rates at a reverse proxy | `aHeadAboveTheLimitIsRefusedWithOrWithoutItsEnd`, `theLimitIsEnforcedBeforeThePayloadArrives`, `theLimitCountsEveryFragment`, `aClientThatStopsReadingIsDroppedAtTheOutputLimit`, `aClientThatIgnoresTheServersCloseIsDroppedAfterTheCloseTimeout` |
+| V16.5.1 generic error messages | 2 | refusals are fixed responses and exception messages are fixed text (E-047) | — | `aRejectionIsAFixedResponse` |
+| V16.5.3 fail securely | 2 | a handler exception is caught per callback: `onError`, then Close 1011; exceptions from `onError` and `onClose` do not escape | — | `aProtocolErrorClosesWithItsCode`, `exceptionsFromOnErrorAndOnCloseDoNotEscape` |
