@@ -60,7 +60,7 @@
                 "version": "5.0",
                 "level": 1
             },
-            "spec": "4.3.3",
+            "spec": "4.6.0",
             "error-code-range": "WS 1800–1899"
         },
         "branch-alias": {
