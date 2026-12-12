@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.1.0] — 2026-12-12
+
 ### Added
 
 - `Message::failure(Failure)`: a kariricode/exception `Failure` as a JSON
