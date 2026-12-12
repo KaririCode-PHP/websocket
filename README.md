@@ -44,6 +44,7 @@ composer require kariricode/websocket
 ## Usage
 
 ```php
+// illustrative — starts a server that runs until SIGTERM; needs ext-pcntl
 use KaririCode\WebSocket\Contract\Connection;
 use KaririCode\WebSocket\Contract\MessageHandler;
 use KaririCode\WebSocket\Handshake\HandshakeNegotiator;
@@ -86,6 +87,7 @@ writes them as the socket takes them. `close($code, $reason)` starts the
 closing handshake. Attributes keep application data per connection:
 
 ```php
+// illustrative — a method of your MessageHandler
 public function onOpen(Connection $connection): void
 {
     $connection->putAttribute('user', $this->auth->fromCookie($connection->request()->header('cookie')));
@@ -104,6 +106,7 @@ A connection becomes a router request with the pseudo-method `WEBSOCKET`
 and the path of its handshake:
 
 ```php
+// illustrative — the body of onOpen() in your MessageHandler
 use KaririCode\Router\Core\RouteRegistry;
 use KaririCode\Router\Exception\RouteNotFoundException;
 use KaririCode\WebSocket\Enum\CloseCode;
