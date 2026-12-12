@@ -45,6 +45,8 @@ use KaririCode\WebSocket\Handshake\HandshakeNegotiator;
  * first); PHP manual, stream_socket_server(), stream_select(); ADR-004.
  *
  * @see https://www.php.net/manual/en/function.stream-select.php
+ *
+ * @api
  */
 final class WebSocketServer
 {

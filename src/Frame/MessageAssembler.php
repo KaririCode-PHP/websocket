@@ -42,6 +42,8 @@ use KaririCode\WebSocket\Message\Message;
  * (UTF-8), §10.4 (limits); ADR-001.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5.4
+ *
+ * @api
  */
 final class MessageAssembler
 {

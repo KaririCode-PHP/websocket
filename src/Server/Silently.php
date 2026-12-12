@@ -30,6 +30,8 @@ namespace KaririCode\WebSocket\Server;
  * §29.2.
  *
  * @see https://www.php.net/manual/en/function.set-error-handler.php
+ *
+ * @api
  */
 final class Silently
 {

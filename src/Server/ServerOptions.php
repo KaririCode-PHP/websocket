@@ -31,6 +31,8 @@ use KaririCode\WebSocket\Exception\InvalidConfigurationException;
  * (implementation-specific limits); ADR-004.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-10.4
+ *
+ * @api
  */
 final readonly class ServerOptions
 {

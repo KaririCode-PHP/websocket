@@ -41,6 +41,8 @@ use KaririCode\WebSocket\Message\Message;
  * References: RFC 6455 §5.5.1, §5.5.2, §5.5.3, §7.1.2; ADR-002.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5.5.1
+ *
+ * @api
  */
 final class WebSocketConnection implements Connection
 {

@@ -35,6 +35,8 @@ use KaririCode\WebSocket\Exception\InvalidMessageException;
  * References: RFC 6455 §5.2, §5.4, §5.5, §5.5.1, §7.4; ADR-001.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5.5
+ *
+ * @api
  */
 final readonly class Frame
 {

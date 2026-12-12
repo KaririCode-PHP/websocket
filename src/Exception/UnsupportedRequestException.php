@@ -24,6 +24,8 @@ use KaririCode\Exception\ValidationException;
  * References: kariricode/router RequestNormalizer; ADR-002.
  *
  * @see https://github.com/KaririCode-PHP/router
+ *
+ * @api
  */
 final class UnsupportedRequestException extends ValidationException
 {

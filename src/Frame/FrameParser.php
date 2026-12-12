@@ -41,6 +41,8 @@ use KaririCode\WebSocket\Exception\InvalidConfigurationException;
  * ADR-001.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5.2
+ *
+ * @api
  */
 final readonly class FrameParser
 {

@@ -30,6 +30,8 @@ use KaririCode\WebSocket\Handshake\HandshakeNegotiator;
  * References: ADR-004.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-4.2
+ *
+ * @api
  */
 final readonly class ServerContext
 {

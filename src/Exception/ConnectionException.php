@@ -30,6 +30,8 @@ use KaririCode\Exception\RuntimeException;
  * stream_socket_server(); ADR-003.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-7.1
+ *
+ * @api
  */
 final class ConnectionException extends RuntimeException
 {

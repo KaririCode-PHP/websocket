@@ -35,6 +35,8 @@ use KaririCode\WebSocket\Exception\UnsupportedRequestException;
  * (its ADR-002); RFC 6455 §3 (resource name); ADR-002.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-3
+ *
+ * @api
  */
 final class WebSocketNormalizer implements RequestNormalizer
 {

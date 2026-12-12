@@ -30,6 +30,8 @@ namespace KaririCode\WebSocket\Enum;
  * Number Registry.
  *
  * @see https://www.iana.org/assignments/websocket/websocket.xhtml#close-code-number
+ *
+ * @api
  */
 enum CloseCode: int
 {

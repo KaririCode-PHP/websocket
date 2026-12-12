@@ -30,6 +30,8 @@ namespace KaririCode\WebSocket\Handshake;
  * 9110 §5.3 (combined field values); ADR-005.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-4.2.1
+ *
+ * @api
  */
 final readonly class HandshakeRequest
 {

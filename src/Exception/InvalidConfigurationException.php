@@ -26,6 +26,8 @@ use KaririCode\Exception\ConfigurationException;
  * RFC 6454 §6.2; ADR-003.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-10.2
+ *
+ * @api
  */
 final class InvalidConfigurationException extends ConfigurationException
 {
