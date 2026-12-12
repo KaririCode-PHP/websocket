@@ -43,6 +43,8 @@ use KaririCode\WebSocket\Exception\InvalidConfigurationException;
  * Security Cheat Sheet; ADR-005.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-4.2
+ *
+ * @api
  */
 final readonly class HandshakeNegotiator
 {

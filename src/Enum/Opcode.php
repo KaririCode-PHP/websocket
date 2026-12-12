@@ -28,6 +28,8 @@ namespace KaririCode\WebSocket\Enum;
  * References: RFC 6455 §5.2, §5.5, §5.6, §11.8 (opcode registry).
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5.2
+ *
+ * @api
  */
 enum Opcode: int
 {

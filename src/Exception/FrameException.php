@@ -36,6 +36,8 @@ use KaririCode\WebSocket\Enum\CloseCode;
  * KaririCode Spec V4.3.3 §8.4; ADR-003.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-7.4.1
+ *
+ * @api
  */
 final class FrameException extends ProtocolException
 {

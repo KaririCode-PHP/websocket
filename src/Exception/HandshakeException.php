@@ -35,6 +35,8 @@ use KaririCode\Exception\ProtocolException;
  * §15.5.4 (403), §15.5.22 (426); RFC 6585 §5 (431); ADR-003, ADR-005.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-4.2.1
+ *
+ * @api
  */
 final class HandshakeException extends ProtocolException
 {

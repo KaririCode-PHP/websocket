@@ -52,6 +52,8 @@ use KaririCode\WebSocket\Handshake\HandshakeNegotiator;
  * ADR-004.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-7.1
+ *
+ * @api
  */
 final class Session
 {

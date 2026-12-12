@@ -35,6 +35,8 @@ use KaririCode\Http\Security\TlsConfiguration;
  * options; kariricode/http, decision record 007 (client-certificate trust).
  *
  * @see https://www.php.net/manual/en/context.ssl.php
+ *
+ * @api
  */
 final class TlsContext
 {

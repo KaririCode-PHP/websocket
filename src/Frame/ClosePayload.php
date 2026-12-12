@@ -32,6 +32,8 @@ use KaririCode\WebSocket\Exception\FrameException;
  * References: RFC 6455 §5.5.1, §7.1.5, §7.1.6, §7.4.1, §7.4.2; ADR-001.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5.5.1
+ *
+ * @api
  */
 final readonly class ClosePayload
 {

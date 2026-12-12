@@ -31,6 +31,8 @@ use KaririCode\Exception\ValidationException;
  * References: RFC 6455 §5.5, §5.5.1, §5.6, §7.4.1, §7.4.2; ADR-003.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5.5
+ *
+ * @api
  */
 final class InvalidMessageException extends ValidationException
 {

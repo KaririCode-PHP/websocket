@@ -41,6 +41,8 @@ use KaririCode\Exception\ErrorCode;
  * ErrorCode and CODE-BLOCKS.md; ADR-003.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
+ *
+ * @api
  */
 enum WsCode: int implements ErrorCode
 {

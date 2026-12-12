@@ -29,6 +29,8 @@ namespace KaririCode\WebSocket\Enum;
  * References: RFC 6455 §4.1 (readyState), §7.1.1–§7.1.4.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-7
+ *
+ * @api
  */
 enum ConnectionState
 {

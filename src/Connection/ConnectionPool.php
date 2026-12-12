@@ -33,6 +33,8 @@ use KaririCode\WebSocket\Message\Message;
  * References: RFC 6455 §7.1.2 (no data after Close); ADR-002.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-7.1.2
+ *
+ * @api
  */
 final class ConnectionPool implements \Countable
 {

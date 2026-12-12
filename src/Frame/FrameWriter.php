@@ -27,6 +27,8 @@ namespace KaririCode\WebSocket\Frame;
  * References: RFC 6455 §5.1, §5.2; ADR-001.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5.2
+ *
+ * @api
  */
 final readonly class FrameWriter
 {

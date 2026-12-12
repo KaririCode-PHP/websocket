@@ -35,6 +35,8 @@ use KaririCode\WebSocket\Message\Message;
  * References: RFC 6455 §7.1.5, §7.1.6, §7.4.1; ADR-002.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-7.1.5
+ *
+ * @api
  */
 interface MessageHandler
 {

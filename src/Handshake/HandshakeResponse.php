@@ -27,6 +27,8 @@ namespace KaririCode\WebSocket\Handshake;
  * ADR-005.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-4.2.2
+ *
+ * @api
  */
 final readonly class HandshakeResponse
 {

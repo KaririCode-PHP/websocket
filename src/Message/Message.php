@@ -30,6 +30,8 @@ use KaririCode\WebSocket\Exception\InvalidMessageException;
  * References: RFC 6455 §5.6 (data frames), §8.1 (UTF-8); ADR-001.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5.6
+ *
+ * @api
  */
 final readonly class Message
 {
