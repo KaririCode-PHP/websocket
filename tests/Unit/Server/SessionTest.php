@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Tests\Unit\Server;
 
+use KaririCode\Contract\Exception\NotFound;
+use KaririCode\Contract\Exception\ResourceExhausted;
+use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Contract\Exception\Unauthenticated;
 use KaririCode\WebSocket\Connection\ConnectionPool;
 use KaririCode\WebSocket\Connection\WebSocketConnection;
 use KaririCode\WebSocket\Contract\Connection;
@@ -19,6 +23,7 @@ use KaririCode\WebSocket\Server\Session;
 use KaririCode\WebSocket\Tests\Support\Client;
 use KaririCode\WebSocket\Tests\Support\RecordingHandler;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -341,6 +346,135 @@ final class SessionTest extends TestCase
 
         self::assertSame(self::ACCEPTED . "\x88\x10\x03\xF3Internal Error", $session->pending());
         self::assertCount(1, $handler->errors);
+    }
+
+    /** ADR-007: an error the client can act on travels as a message; the connection stays open. */
+    #[Test]
+    public function aFaultTheClientCanActOnTravelsAsAMessage(): void
+    {
+        $failure = new class ('[INV_7210] The invoice does not exist.') extends \RuntimeException implements NotFound {};
+        $handler = new RecordingHandler(onMessage: static function () use ($failure): void {
+            throw $failure;
+        });
+        $session = $this->opened($handler);
+
+        $session->receive(Client::text('invoice 42'));
+
+        $json = '{"error":{"code":"NOT_FOUND","message":"The invoice does not exist.","reason":"INV_7210"}}';
+        self::assertSame("\x81" . chr(strlen($json)) . $json, $session->pending());
+        self::assertSame(ConnectionState::Open, $session->connection()?->state());
+        self::assertSame([$failure], $handler->errors);
+        self::assertFalse($session->isDone());
+    }
+
+    #[Test]
+    public function aRateLimitedMessageCarriesItsDelayAndKeepsTheConnection(): void
+    {
+        $handler = new RecordingHandler(onMessage: static function (): void {
+            throw new class ('quota used up') extends \RuntimeException implements ResourceExhausted {
+                public ?int $retryAfterSeconds = 30;
+            };
+        });
+        $session = $this->opened($handler);
+
+        $session->receive(Client::text('again'));
+
+        $json = '{"error":{"code":"RESOURCE_EXHAUSTED","message":"Too many requests; try again later.","retryAfterSeconds":30}}';
+        self::assertSame("\x81" . chr(strlen($json)) . $json, $session->pending());
+        self::assertSame(ConnectionState::Open, $session->connection()?->state());
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable, string}>
+     */
+    public static function failuresOfTheConnection(): iterable
+    {
+        yield 'Unauthenticated: 1008' => [new class ('token expired') extends \RuntimeException implements Unauthenticated {}, "\x88\x12\x03\xF0Policy Violation"];
+        yield 'Runtime: 1013' => [new class ('broker down') extends \RuntimeException implements Runtime {}, "\x88\x11\x03\xF5Try Again Later"];
+        yield 'no family: 1011' => [new \TypeError('null given'), "\x88\x10\x03\xF3Internal Error"];
+    }
+
+    #[Test]
+    #[DataProvider('failuresOfTheConnection')]
+    public function aFailureOfTheConnectionClosesItWithTheCodeOfItsCategory(\Throwable $failure, string $close): void
+    {
+        $handler = new RecordingHandler(onMessage: static function () use ($failure): void {
+            throw $failure;
+        });
+        $session = $this->opened($handler);
+
+        $session->receive(Client::text('query'));
+
+        self::assertSame($close, $session->pending());
+        self::assertSame(ConnectionState::Closing, $session->connection()?->state());
+        self::assertSame([$failure], $handler->errors);
+    }
+
+    /** A Message this package refuses is the handler's mistake: 1011, although its family is Validation. */
+    #[Test]
+    public function aMistakeOfTheHandlerWithThisPackageClosesWith1011(): void
+    {
+        $handler = new RecordingHandler(onMessage: static function (Connection $connection): void {
+            $connection->send(Message::text("\xFF"));
+        });
+        $session = $this->opened($handler);
+
+        $session->receive(Client::text('query'));
+
+        self::assertSame("\x88\x10\x03\xF3Internal Error", $session->pending());
+    }
+
+    /** Sending on a connection that is no longer open is the handler's mistake too: 1011, not the 1013 of Runtime. */
+    #[Test]
+    public function sendingOnAClosedConnectionClosesWith1011(): void
+    {
+        $other = $this->opened(new RecordingHandler());
+        $gone = $other->connection();
+        $other->end();
+        self::assertNotNull($gone);
+
+        $handler = new RecordingHandler(onMessage: static function () use ($gone): void {
+            $gone->send(Message::text('hello'));
+        });
+        $session = $this->opened($handler);
+
+        $session->receive(Client::text('relay'));
+
+        self::assertSame("\x88\x10\x03\xF3Internal Error", $session->pending());
+    }
+
+    #[Test]
+    public function onErrorMayCloseTheConnectionAndThenNoMessageFollows(): void
+    {
+        $handler = new RecordingHandler(
+            onMessage: static function (): void {
+                throw new class ('gone') extends \RuntimeException implements NotFound {};
+            },
+            onError: static function (Connection $connection): void {
+                $connection->close(4404, 'gone');
+            },
+        );
+        $session = $this->opened($handler);
+
+        $session->receive(Client::text('query'));
+
+        self::assertSame("\x88\x06\x11\x34gone", $session->pending());
+        self::assertSame(ConnectionState::Closing, $session->connection()?->state());
+    }
+
+    #[Test]
+    public function aFaultTheClientCanActOnInOnOpenFollowsTheHandshake(): void
+    {
+        $handler = new RecordingHandler(onOpen: static function (): void {
+            throw new class ('The room does not exist.') extends \RuntimeException implements NotFound {};
+        });
+        $session = $this->session($handler);
+
+        $session->receive(Client::handshake());
+
+        $json = '{"error":{"code":"NOT_FOUND","message":"The room does not exist."}}';
+        self::assertSame(self::ACCEPTED . "\x81" . chr(strlen($json)) . $json, $session->pending());
+        self::assertSame(ConnectionState::Open, $session->connection()?->state());
     }
 
     #[Test]

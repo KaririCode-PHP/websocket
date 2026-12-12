@@ -4,17 +4,22 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Server;
 
+use KaririCode\Exception\Category;
+use KaririCode\Exception\Failure;
 use KaririCode\WebSocket\Connection\WebSocketConnection;
 use KaririCode\WebSocket\Enum\CloseCode;
 use KaririCode\WebSocket\Enum\ConnectionState;
 use KaririCode\WebSocket\Enum\Opcode;
+use KaririCode\WebSocket\Exception\ConnectionException;
 use KaririCode\WebSocket\Exception\FrameException;
 use KaririCode\WebSocket\Exception\HandshakeException;
+use KaririCode\WebSocket\Exception\InvalidMessageException;
 use KaririCode\WebSocket\Frame\ClosePayload;
 use KaririCode\WebSocket\Frame\Frame;
 use KaririCode\WebSocket\Frame\FrameParser;
 use KaririCode\WebSocket\Frame\MessageAssembler;
 use KaririCode\WebSocket\Handshake\HandshakeNegotiator;
+use KaririCode\WebSocket\Message\Message;
 
 /**
  * The protocol of one client socket, without the socket: bytes in through
@@ -26,8 +31,12 @@ use KaririCode\WebSocket\Handshake\HandshakeNegotiator;
  * socket closes (§7.1.7). Bytes the client sends right after its handshake
  * are kept for the frame parser. The handler hears onOpen, onMessage and
  * onError, and onClose exactly once, with 1006 when the TCP connection ends
- * without a Close from the client. An exception from the handler closes
- * the connection with 1011 instead of stopping the server.
+ * without a Close from the client. An exception from onOpen or onMessage
+ * goes to onError and never stops the server; then its category answers it
+ * (ADR-007): a fault the client can act on travels as a message
+ * (Message::failure()) and the connection stays open; Unauthenticated
+ * closes with 1008, Runtime with 1013, and any other fault of the server,
+ * or a failure of this package that the handler caused, with 1011.
  *
  * ARFA 1.3: P2 (bytes → frames → messages → handler, and back). Spec
  * V4.3.3: final; the per-connection state lives here, the I/O in
@@ -49,7 +58,7 @@ use KaririCode\WebSocket\Handshake\HandshakeNegotiator;
  *     $session->written($written);
  *
  * References: RFC 6455 §4.2, §5.4, §5.5, §7.1.1–§7.1.7, §7.4.1; ADR-002,
- * ADR-004.
+ * ADR-004, ADR-007; KaririCode Specification ADR-001 (decision 5).
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-7.1
  *
@@ -261,7 +270,9 @@ final class Session
     }
 
     /**
-     * Runs a handler callback; an exception from it closes the connection with 1011.
+     * Runs a handler callback; an exception from it goes to onError, then is
+     * answered by its category. onError may close the connection itself, and
+     * then no message follows.
      *
      * @param \Closure(): void $callback
      */
@@ -271,8 +282,40 @@ final class Session
             $callback();
         } catch (\Throwable $e) {
             $this->notify($connection, $e);
-            $connection->close(CloseCode::InternalError, CloseCode::InternalError->reason());
+            $this->answer($connection, $e);
         }
+    }
+
+    private function answer(WebSocketConnection $connection, \Throwable $error): void
+    {
+        $close = self::closeCodeFor($error);
+
+        if ($close !== null) {
+            $connection->close($close, $close->reason());
+        } elseif ($connection->state() === ConnectionState::Open) {
+            $connection->send(Message::failure(Failure::of($error)));
+        }
+    }
+
+    /**
+     * The close code of a failure of the connection, null for an error the
+     * client can act on (Specification ADR-001, decision 5). A Message or a
+     * call on the connection that this package refused is the handler's own
+     * mistake, whatever its family says.
+     */
+    private static function closeCodeFor(\Throwable $error): ?CloseCode
+    {
+        if ($error instanceof InvalidMessageException || $error instanceof ConnectionException) {
+            return CloseCode::InternalError;
+        }
+
+        return match (Category::of($error)) {
+            Category::Unauthenticated => CloseCode::PolicyViolation,
+            Category::Runtime => CloseCode::TryAgainLater,
+            Category::Configuration, Category::ContainerFailure, Category::Internal => CloseCode::InternalError,
+            Category::Validation, Category::Protocol, Category::NotFound, Category::PermissionDenied,
+            Category::Conflict, Category::ResourceExhausted, Category::DeadlineExceeded => null,
+        };
     }
 
     private function notify(WebSocketConnection $connection, \Throwable $error): void
