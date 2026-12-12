@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Message;
 
+use KaririCode\Exception\Failure;
 use KaririCode\WebSocket\Enum\Opcode;
 use KaririCode\WebSocket\Exception\InvalidMessageException;
 
 /**
  * A whole WebSocket message, received or to send: text, which RFC 6455
- * requires to be UTF-8, or binary, which may hold any bytes. The two named
+ * requires to be UTF-8, or binary, which may hold any bytes. The named
  * constructors are the only way to build one, so a message always has a
- * data opcode and text is always valid UTF-8.
+ * data opcode and text is always valid UTF-8. failure() writes a failure
+ * the client can act on as a JSON text message, the encoding Session uses
+ * for an exception a handler throws (ADR-007).
  *
  * ARFA 1.3: P1 (immutable). Spec V4.3.3: final readonly Value Object.
  *
@@ -26,8 +29,11 @@ use KaririCode\WebSocket\Exception\InvalidMessageException;
  *
  *     $connection->send(Message::text(json_encode(['event' => 'joined'], JSON_THROW_ON_ERROR)));
  *     $connection->send(Message::binary($pngBytes));
+ *     $connection->send(Message::failure(Failure::of($exception)));
+ *     // {"error":{"code":"NOT_FOUND","message":"The requested resource does not exist."}}
  *
- * References: RFC 6455 §5.6 (data frames), §8.1 (UTF-8); ADR-001.
+ * References: RFC 6455 §5.6 (data frames), §8.1 (UTF-8); ADR-001,
+ * ADR-007; KaririCode Specification ADR-001 (decision 5).
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5.6
  *
@@ -48,6 +54,31 @@ final readonly class Message
     public static function binary(string $payload): self
     {
         return new self(Opcode::Binary, $payload);
+    }
+
+    /**
+     * {"error": {"code", "message", "reason", "errors", "retryAfterSeconds"}}:
+     * code is the category, reason the component's code, errors the field
+     * errors as {"field", "code", "message"}; the last three appear only
+     * when the failure has them. Invalid UTF-8 in a text becomes U+FFFD.
+     */
+    public static function failure(Failure $failure): self
+    {
+        $error = ['code' => $failure->category->value, 'message' => $failure->message];
+
+        if ($failure->code !== null) {
+            $error['reason'] = $failure->code;
+        }
+
+        foreach ($failure->violations as $violation) {
+            $error['errors'][] = ['field' => $violation->field, 'code' => $violation->code, 'message' => $violation->message];
+        }
+
+        if ($failure->retryAfterSeconds !== null) {
+            $error['retryAfterSeconds'] = $failure->retryAfterSeconds;
+        }
+
+        return new self(Opcode::Text, json_encode(['error' => $error], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
     public function isText(): bool

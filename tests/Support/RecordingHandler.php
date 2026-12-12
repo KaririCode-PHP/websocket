@@ -27,14 +27,16 @@ final class RecordingHandler implements MessageHandler
     public private(set) array $errors = [];
 
     /**
-     * @param (\Closure(Connection): void)|null          $onOpen
-     * @param (\Closure(Connection, Message): void)|null $onMessage
+     * @param (\Closure(Connection): void)|null             $onOpen
+     * @param (\Closure(Connection, Message): void)|null    $onMessage
+     * @param (\Closure(Connection, \Throwable): void)|null $onError
      */
     public function __construct(
         private readonly ?\Closure $onOpen = null,
         private readonly ?\Closure $onMessage = null,
         private readonly bool $failOnError = false,
         private readonly bool $failOnClose = false,
+        private readonly ?\Closure $onError = null,
     ) {}
 
     #[\Override]
@@ -74,6 +76,10 @@ final class RecordingHandler implements MessageHandler
     {
         $this->events[] = 'error';
         $this->errors[] = $error;
+
+        if ($this->onError !== null) {
+            ($this->onError)($connection, $error);
+        }
 
         if ($this->failOnError) {
             throw new \LogicException('onError failed');

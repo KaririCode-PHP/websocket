@@ -13,7 +13,8 @@ client can break is checked, and each failure has its own code (ADR-003).
 It is not a client, and it does not implement extensions
 (permessage-deflate) or TLS in its loop (§11).
 
-Dependencies: `kariricode/exception` ^2.0.2 (family bases, code table),
+Dependencies: `kariricode/exception` ^2.1 (family bases, code table, the
+classification of a failure),
 `kariricode/http` ^4.0 (TLS settings and client certificates, imported only
 by `src/Integration`), `kariricode/router` ^4.1 (imported only by
 `src/Integration`). ext-openssl is suggested for `Integration\TlsContext`.
@@ -27,7 +28,7 @@ by `src/Integration`), `kariricode/router` ^4.1 (imported only by
 | `Frame\FrameWriter` | final readonly | frame → bytes, unmasked, shortest length |
 | `Frame\MessageAssembler` | final | fragments → message; limit and UTF-8 (§5) |
 | `Frame\ClosePayload` | final readonly | a received Close: code and reason, checked |
-| `Message\Message` | final readonly | a whole text or binary message |
+| `Message\Message` | final readonly | a whole text or binary message; `failure()` writes a failure as JSON (ADR-007) |
 | `Handshake\HandshakeNegotiator` | final readonly | head, request, 101 response, rejections (§3) |
 | `Handshake\HandshakeRequest` | final readonly | target and fields of the accepted request |
 | `Handshake\HandshakeResponse` | final readonly | the 101 head and the selected subprotocol |
@@ -97,8 +98,13 @@ carrying the same payload; pongs are ignored. Data frames go through the
 assembler to `onMessage`. `send()` and `ping()` work only while Open
 (1850); `close()` queues one Close and moves to Closing. Attributes hold
 application data per connection. An exception from `onOpen` or `onMessage`
-reaches `onError` and closes the connection with 1011; `onClose` runs once
-per opened connection (ADR-002).
+reaches `onError`, then its category answers it (ADR-007): Validation,
+Protocol, NotFound, PermissionDenied, Conflict, ResourceExhausted and
+DeadlineExceeded as a text message (`Message::failure()`), the connection
+staying open; Unauthenticated with Close 1008; Runtime with Close 1013;
+any other Throwable, and an `InvalidMessageException` or
+`ConnectionException` the handler caused, with Close 1011. `onClose` runs
+once per opened connection (ADR-002).
 
 ## 7. Closing
 
@@ -110,7 +116,8 @@ per opened connection (ADR-002).
 | Server `close($code)`, client answers | Close `$code` | the client's code | closed after the answer |
 | Server `close($code)`, no answer in `closeTimeout` | Close `$code` | 1006 | closed at the timeout |
 | Protocol error | Close 1002, 1007 or 1009 | the same code | closed |
-| Handler exception | Close 1011 | the client's answer, or 1006 | closed |
+| Handler exception the client can act on | a text message (ADR-007) | — | open |
+| Handler exception: Unauthenticated, Runtime, other | Close 1008, 1013 or 1011 | the client's answer, or 1006 | closed |
 | `WebSocketServer::stop()` | Close 1001 | 1001 | closed |
 | TCP lost or reset | nothing | 1006 | closed |
 

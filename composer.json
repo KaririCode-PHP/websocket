@@ -27,7 +27,7 @@
     },
     "require": {
         "php": "^8.4",
-        "kariricode/exception": "^2.0.2",
+        "kariricode/exception": "^2.1",
         "kariricode/http": "^4.0",
         "kariricode/router": "^4.1"
     },

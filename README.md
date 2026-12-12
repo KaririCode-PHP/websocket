@@ -99,7 +99,21 @@ public function onOpen(Connection $connection): void
 `onClose` runs once per connection with the client's close code and
 reason, 1005 when the client sent none, and 1006 when the connection ended
 without a Close. An exception from `onOpen` or `onMessage` goes to
-`onError` and closes the connection with 1011; the loop goes on.
+`onError`, the loop goes on, and the exception's kariricode/contract family
+decides the answer (ADR-007):
+
+| Failure | Answer |
+|---|---|
+| Validation, Protocol, NotFound, PermissionDenied, Conflict, ResourceExhausted, DeadlineExceeded | a text message; the connection stays open |
+| Unauthenticated | Close 1008 |
+| Runtime | Close 1013 |
+| Configuration, ContainerFailure, any other Throwable | Close 1011 |
+
+The message is `Message::failure()`, JSON in the shape
+`{"error":{"code":"NOT_FOUND","message":"The invoice does not exist.","reason":"INV_7210"}}`;
+`errors` (field errors) and `retryAfterSeconds` appear when the failure has
+them, and a fault of the server never shows its own text. A subprotocol
+with its own error messages catches its exceptions inside `onMessage`.
 
 ## Routing
 
@@ -199,6 +213,7 @@ composer security   # composer audit (runtime and toolchain), secret scan
 | [ADR-004](docs/adr/ADR-004-event-loop.md) | the event loop |
 | [ADR-005](docs/adr/ADR-005-handshake-validation.md) | handshake validation, origins |
 | [ADR-006](docs/adr/ADR-006-toolchain-through-kcode.md) | quality gates |
+| [ADR-007](docs/adr/ADR-007-handler-failures-by-category.md) | handler failures by category |
 | [Quality report](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 gates and deviations |
 | [Security policy](SECURITY.md) | reporting, threat model |
 

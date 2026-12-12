@@ -40,8 +40,10 @@ caught every `\Throwable`, programming errors included.
   server sends Close with the rule's code (1002, 1007 or 1009) and closes
   the socket; `onClose` hears that code.
 - An exception from `onOpen` or `onMessage` goes to `onError`, and the
-  connection closes with 1011. An exception from `onError` is dropped; one
-  from `onClose` goes to `onError`. The loop never stops for a handler.
+  connection closes with 1011 (amended in 4.1.0 by ADR-007: the exception's
+  category decides, and a fault the client can act on travels as a message).
+  An exception from `onError` is dropped; one from `onClose` goes to
+  `onError`. The loop never stops for a handler.
 - `onClose` runs exactly once for every connection that opened; a dropped
   TCP connection is reported as 1006.
 - `ConnectionPool` keeps connections by id. `broadcast()` queues a message

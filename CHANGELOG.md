@@ -6,6 +6,27 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.1.0] — 2026-12-12
+
+### Added
+
+- `Message::failure(Failure)`: a kariricode/exception `Failure` as a JSON
+  text message, `{"error":{"code","message","reason","errors","retryAfterSeconds"}}`,
+  with the category as `code` (ADR-007).
+
+### Changed
+
+- An exception from `onOpen` or `onMessage` is answered by its category,
+  as KaririCode Specification ADR-001 decides for WebSocket: a fault the
+  client can act on (Validation, Protocol, NotFound, PermissionDenied,
+  Conflict, ResourceExhausted, DeadlineExceeded) travels as
+  `Message::failure()` and the connection stays open; Unauthenticated
+  closes with 1008, Runtime with 1013, and any other fault of the server
+  with 1011, as every exception did before. `onError` still hears it first
+  and may close the connection itself (ADR-007, ADR-002 amended).
+- Requires kariricode/exception `^2.1` (and through it kariricode/contract
+  `^2.14.1`).
+
 ## [4.0.0] — 2026-11-27
 
 First published release, under the package name kariricode/websocket (the
