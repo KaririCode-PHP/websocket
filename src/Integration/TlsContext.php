@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Integration;
 
-use KaririCode\Http\Security\ClientCertificate;
-use KaririCode\Http\Security\TlsConfiguration;
+use KaririCode\Http\Core\Security\ClientCertificate;
+use KaririCode\Http\Core\Security\TlsConfiguration;
 
 /**
  * Bridges kariricode/http's TlsConfiguration to PHP stream sockets for a

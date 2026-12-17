@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Contract;
 
-use KaririCode\WebSocket\Message\Message;
+use KaririCode\WebSocket\Core\Message\Message;
 
 /**
  * What the application does with a connection: onOpen() after the

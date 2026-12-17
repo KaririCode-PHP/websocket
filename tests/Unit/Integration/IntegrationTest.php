@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Tests\Unit\Integration;
 
-use KaririCode\Http\Security\TlsConfiguration;
+use KaririCode\Http\Core\Security\TlsConfiguration;
 use KaririCode\Router\Core\RouteRegistry;
-use KaririCode\WebSocket\Connection\WebSocketConnection;
+use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
+use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
 use KaririCode\WebSocket\Exception\UnsupportedRequestException;
 use KaririCode\WebSocket\Exception\WsCode;
-use KaririCode\WebSocket\Handshake\HandshakeRequest;
 use KaririCode\WebSocket\Integration\TlsContext;
 use KaririCode\WebSocket\Integration\WebSocketNormalizer;
 use PHPUnit\Framework\Attributes\CoversClass;

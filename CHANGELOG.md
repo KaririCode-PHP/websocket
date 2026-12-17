@@ -6,6 +6,46 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.0.0] — 2026-12-17
+
+The folders of `src/` follow the project structure of the KaririCode
+Specification (§31). No behaviour changes: the moved classes keep their
+names and their code, and only their namespaces change.
+
+### Changed
+
+- **Breaking:** only the roles of §31 stay at the top of `src/`
+  (`Contract`, `ValueObject`, `Core`, `Configuration`, `Exception`,
+  `Event`, `Integration`, `Provider`, plus `Enum` and `Attribute`); the
+  folders of the domain move under `Core/`. Update the imports:
+
+  | 4.x | 5.0 |
+  |---|---|
+  | `KaririCode\WebSocket\Connection\` | `KaririCode\WebSocket\Core\Connection\` |
+  | `KaririCode\WebSocket\Frame\` | `KaririCode\WebSocket\Core\Frame\` |
+  | `KaririCode\WebSocket\Handshake\` | `KaririCode\WebSocket\Core\Handshake\` |
+  | `KaririCode\WebSocket\Message\` | `KaririCode\WebSocket\Core\Message\` |
+  | `KaririCode\WebSocket\Server\` | `KaririCode\WebSocket\Core\Server\` |
+
+- The tests mirror the new folders.
+- Every method call, static call and `new` with three or more arguments
+  in `src/` names them (§30): 41 calls.
+- Requires kariricode/http ^5.0, which moved its folders the same way.
+- Requires kariricode/router ^5.0, which moved its folders the same way.
+- **Breaking for implementations:** a class that implements an interface
+  of the package keeps the parameter names the interface declares. The
+  package calls `KaririCode\WebSocket\Contract\MessageHandler::onClose()`
+  with named arguments (§30), and PHP binds a named argument by the name
+  the implementation gives.
+- The lock moves to kariricode/contract 2.16.1, kariricode/exception
+  2.1.12, kariricode/http 5.0.0 and kariricode/router 5.0.0.
+
+### Added
+
+- `tests/Conformance/ProjectStructureTest.php` keeps the folders of
+  `src/` and `tests/` to §31, and `NamedArgumentsTest.php` keeps the calls
+  to §30, on every run.
+
 ## [4.1.0] — 2026-12-12
 
 ### Added

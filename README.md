@@ -48,9 +48,9 @@ composer require kariricode/websocket
 // illustrative — starts a server that runs until SIGTERM; needs ext-pcntl
 use KaririCode\WebSocket\Contract\Connection;
 use KaririCode\WebSocket\Contract\MessageHandler;
-use KaririCode\WebSocket\Handshake\HandshakeNegotiator;
-use KaririCode\WebSocket\Message\Message;
-use KaririCode\WebSocket\Server\WebSocketServer;
+use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+use KaririCode\WebSocket\Core\Message\Message;
+use KaririCode\WebSocket\Core\Server\WebSocketServer;
 
 final class EchoHandler implements MessageHandler
 {
@@ -190,7 +190,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 30 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 30 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

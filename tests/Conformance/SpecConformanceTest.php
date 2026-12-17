@@ -242,7 +242,7 @@ final class SpecConformanceTest extends TestCase
             }
 
             self::assertGreaterThan(0, $factories, $type->getName());
-            self::assertSame(0, preg_match('/new self\(\s*+(?!WsCode::)/', $source), $type->getName() . ': every code is a WsCode case');
+            self::assertSame(0, preg_match('/new self\(\s*+(?!(?:(?:error)?[cC]ode:\s*+)?WsCode::)/', $source), $type->getName() . ': every code is a WsCode case');
             self::assertFalse(self::interpolates($source), $type->getName() . ': no interpolated values; identifiers go through quote() (E-047)');
         }
     }
@@ -370,8 +370,8 @@ final class SpecConformanceTest extends TestCase
             [
                 'php' => '^8.4',
                 'kariricode/exception' => '^2.1',
-                'kariricode/http' => '^4.0',
-                'kariricode/router' => '^4.1',
+                'kariricode/http' => '^5.0',
+                'kariricode/router' => '^5.0',
             ],
             $composer['require'],
             'Spec V4.3.3 §31: coupling through the integrator packages; 2.1 is the first exception release with Failure (ADR-007)',

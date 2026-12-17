@@ -15,32 +15,32 @@ It is not a client, and it does not implement extensions
 
 Dependencies: `kariricode/exception` ^2.1 (family bases, code table, the
 classification of a failure),
-`kariricode/http` ^4.0 (TLS settings and client certificates, imported only
-by `src/Integration`), `kariricode/router` ^4.1 (imported only by
+`kariricode/http` ^5.0 (TLS settings and client certificates, imported only
+by `src/Integration`), `kariricode/router` ^5.0 (imported only by
 `src/Integration`). ext-openssl is suggested for `Integration\TlsContext`.
 
 ## 2. Types
 
 | Type | Kind | Role |
 |---|---|---|
-| `Frame\Frame` | final readonly | one frame: FIN, opcode, payload, mask flag (§4) |
-| `Frame\FrameParser` | final readonly | bytes → frame and bytes used; every header rule (ADR-001) |
-| `Frame\FrameWriter` | final readonly | frame → bytes, unmasked, shortest length |
-| `Frame\MessageAssembler` | final | fragments → message; limit and UTF-8 (§5) |
-| `Frame\ClosePayload` | final readonly | a received Close: code and reason, checked |
-| `Message\Message` | final readonly | a whole text or binary message; `failure()` writes a failure as JSON (ADR-007) |
-| `Handshake\HandshakeNegotiator` | final readonly | head, request, 101 response, rejections (§3) |
-| `Handshake\HandshakeRequest` | final readonly | target and fields of the accepted request |
-| `Handshake\HandshakeResponse` | final readonly | the 101 head and the selected subprotocol |
+| `Core\Frame\Frame` | final readonly | one frame: FIN, opcode, payload, mask flag (§4) |
+| `Core\Frame\FrameParser` | final readonly | bytes → frame and bytes used; every header rule (ADR-001) |
+| `Core\Frame\FrameWriter` | final readonly | frame → bytes, unmasked, shortest length |
+| `Core\Frame\MessageAssembler` | final | fragments → message; limit and UTF-8 (§5) |
+| `Core\Frame\ClosePayload` | final readonly | a received Close: code and reason, checked |
+| `Core\Message\Message` | final readonly | a whole text or binary message; `failure()` writes a failure as JSON (ADR-007) |
+| `Core\Handshake\HandshakeNegotiator` | final readonly | head, request, 101 response, rejections (§3) |
+| `Core\Handshake\HandshakeRequest` | final readonly | target and fields of the accepted request |
+| `Core\Handshake\HandshakeResponse` | final readonly | the 101 head and the selected subprotocol |
 | `Contract\Connection` | interface | what a handler sees and does (§6) |
 | `Contract\MessageHandler` | interface | `onOpen`, `onMessage`, `onClose`, `onError` |
-| `Connection\WebSocketConnection` | final | a connection with an outbox |
-| `Connection\ConnectionPool` | final, `Countable` | connections by id; broadcast |
-| `Server\WebSocketServer` | final | sockets and the loop (§8) |
-| `Server\Session` | final | one client's protocol state, without a socket |
-| `Server\ServerOptions` | final readonly | limits and timeouts (§9) |
-| `Server\ServerContext` | final readonly | handler, negotiator, pool, options shared by sessions |
-| `Server\Silently` | final, static | runs a socket call with warnings turned into return values |
+| `Core\Connection\WebSocketConnection` | final | a connection with an outbox |
+| `Core\Connection\ConnectionPool` | final, `Countable` | connections by id; broadcast |
+| `Core\Server\WebSocketServer` | final | sockets and the loop (§8) |
+| `Core\Server\Session` | final | one client's protocol state, without a socket |
+| `Core\Server\ServerOptions` | final readonly | limits and timeouts (§9) |
+| `Core\Server\ServerContext` | final readonly | handler, negotiator, pool, options shared by sessions |
+| `Core\Server\Silently` | final, static | runs a socket call with warnings turned into return values |
 | `Integration\WebSocketNormalizer` | final | router `RequestNormalizer` for connections (§10) |
 | `Integration\TlsContext` | final, static | stream context and client certificate for wss:// (§11) |
 | `Enum\Opcode` | backed enum | the six opcodes; `isControl()` |

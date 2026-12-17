@@ -47,61 +47,61 @@ final class HandshakeException extends ProtocolException
 
     public static function tooLarge(): self
     {
-        return new self(WsCode::HandshakeTooLarge, 431, 'The handshake request head exceeds the configured limit.');
+        return new self(code: WsCode::HandshakeTooLarge, status: 431, message: 'The handshake request head exceeds the configured limit.');
     }
 
     public static function malformedRequestLine(): self
     {
-        return new self(WsCode::MalformedRequestLine, 400, 'The request line must be "GET", an origin-form target and "HTTP/1.1".');
+        return new self(code: WsCode::MalformedRequestLine, status: 400, message: 'The request line must be "GET", an origin-form target and "HTTP/1.1".');
     }
 
     public static function methodNotGet(): self
     {
-        return new self(WsCode::MethodNotGet, 400, 'The handshake method must be GET.');
+        return new self(code: WsCode::MethodNotGet, status: 400, message: 'The handshake method must be GET.');
     }
 
     public static function unsupportedHttpVersion(): self
     {
-        return new self(WsCode::UnsupportedHttpVersion, 400, 'The handshake must use HTTP/1.1.');
+        return new self(code: WsCode::UnsupportedHttpVersion, status: 400, message: 'The handshake must use HTTP/1.1.');
     }
 
     public static function malformedHeader(): self
     {
-        return new self(WsCode::MalformedHeader, 400, 'A header field of the handshake breaks the HTTP grammar.');
+        return new self(code: WsCode::MalformedHeader, status: 400, message: 'A header field of the handshake breaks the HTTP grammar.');
     }
 
     public static function missingHost(): self
     {
-        return new self(WsCode::MissingHost, 400, 'The handshake needs a Host header.');
+        return new self(code: WsCode::MissingHost, status: 400, message: 'The handshake needs a Host header.');
     }
 
     public static function missingUpgrade(): self
     {
-        return new self(WsCode::MissingUpgrade, 400, 'The Upgrade header must list "websocket".');
+        return new self(code: WsCode::MissingUpgrade, status: 400, message: 'The Upgrade header must list "websocket".');
     }
 
     public static function missingConnectionUpgrade(): self
     {
-        return new self(WsCode::MissingConnectionUpgrade, 400, 'The Connection header must list "Upgrade".');
+        return new self(code: WsCode::MissingConnectionUpgrade, status: 400, message: 'The Connection header must list "Upgrade".');
     }
 
     public static function unsupportedVersion(): self
     {
-        return new self(WsCode::UnsupportedVersion, 426, 'Sec-WebSocket-Version must be 13.');
+        return new self(code: WsCode::UnsupportedVersion, status: 426, message: 'Sec-WebSocket-Version must be 13.');
     }
 
     public static function invalidKey(): self
     {
-        return new self(WsCode::InvalidKey, 400, 'Sec-WebSocket-Key must be 16 bytes in base64.');
+        return new self(code: WsCode::InvalidKey, status: 400, message: 'Sec-WebSocket-Key must be 16 bytes in base64.');
     }
 
     public static function originRejected(): self
     {
-        return new self(WsCode::OriginRejected, 403, 'The Origin of the handshake is not allowed.');
+        return new self(code: WsCode::OriginRejected, status: 403, message: 'The Origin of the handshake is not allowed.');
     }
 
     public static function duplicateHeader(string $name): self
     {
-        return new self(WsCode::DuplicateHeader, 400, sprintf('The header %s may appear only once.', self::quote($name)));
+        return new self(code: WsCode::DuplicateHeader, status: 400, message: sprintf('The header %s may appear only once.', self::quote($name)));
     }
 }
