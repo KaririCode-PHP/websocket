@@ -10,13 +10,13 @@ composer security    # audit of the runtime and the toolchain, secret scan
 composer sbom        # CycloneDX 1.5 SBOM
 ```
 
-[KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) installs the tools and runs this repository's configs (ADR-006). Install 1.3.1 and check it against its published SHA-256. Mutation testing needs pcov or Xdebug; the server tests need a loopback interface, and one of them needs ext-pcntl and ext-posix.
+[KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) installs the tools and runs this repository's configs (ADR-006). Install 1.8.0 and check it against its published SHA-256. Mutation testing needs pcov or Xdebug; the server tests need a loopback interface, and one of them needs ext-pcntl and ext-posix.
 
 ## Code rules (KaririCode Spec V4.3.3)
 
 - **Files.** `declare(strict_types=1)`, one type per file, PSR-4, PER Coding Style.
 - **Type docblocks.** Each states the domain role, its preconditions, thread-safety and side effects, a usage example, references and an `@see` link (§17). The conformance suite checks the markers.
-- **Prohibited.** Zero-argument `get*()` methods, `set*()` methods (`putAttribute()` stores an attribute), `toArray()`/`fromArray()`, magic methods, static state, `object` parameters beyond the router's `RequestNormalizer` signatures, and error suppression with `@` (use `Server\Silently`). kariricode/router and kariricode/http may be imported only in `src/Integration`.
+- **Prohibited.** Zero-argument `get*()` methods, `set*()` methods (`putAttribute()` stores an attribute), `toArray()`/`fromArray()`, magic methods, static state, `object` parameters beyond the router's `RequestNormalizer` signatures, and error suppression with `@` (use `Core\Server\Silently`). kariricode/router and kariricode/http may be imported only in `src/Integration`.
 - **Wire format.** Every RFC 6455 rule a client can break has its own `WsCode` and the close code or HTTP status the RFC names (ADR-001, ADR-005). A new rule gets a test with the bytes that break it.
 - **The loop.** Protocol logic belongs in `Session`, which has no socket; `WebSocketServer` only moves bytes (ADR-004). Nothing may block on one client.
 - **Complexity.** Cyclomatic ≤ 10, cognitive ≤ 15, nesting ≤ 3, parameters ≤ 4 (§13). `tools/complexity-baseline.json` lists accepted breaches with their reasons; it is empty and may only stay so or shrink.

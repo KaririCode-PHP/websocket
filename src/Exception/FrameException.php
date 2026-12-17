@@ -48,76 +48,76 @@ final class FrameException extends ProtocolException
 
     public static function reservedOpcode(): self
     {
-        return new self(WsCode::ReservedOpcode, CloseCode::ProtocolError, 'The frame uses a reserved opcode.');
+        return new self(code: WsCode::ReservedOpcode, closeCode: CloseCode::ProtocolError, message: 'The frame uses a reserved opcode.');
     }
 
     public static function reservedBits(): self
     {
-        return new self(WsCode::ReservedBits, CloseCode::ProtocolError, 'The frame sets RSV bits, and no extension was negotiated.');
+        return new self(code: WsCode::ReservedBits, closeCode: CloseCode::ProtocolError, message: 'The frame sets RSV bits, and no extension was negotiated.');
     }
 
     public static function unmaskedClientFrame(): self
     {
-        return new self(WsCode::UnmaskedClientFrame, CloseCode::ProtocolError, 'A client frame must be masked.');
+        return new self(code: WsCode::UnmaskedClientFrame, closeCode: CloseCode::ProtocolError, message: 'A client frame must be masked.');
     }
 
     public static function controlFrameTooLarge(): self
     {
-        return new self(WsCode::ControlFrameTooLarge, CloseCode::ProtocolError, 'A control frame carries at most 125 bytes.');
+        return new self(code: WsCode::ControlFrameTooLarge, closeCode: CloseCode::ProtocolError, message: 'A control frame carries at most 125 bytes.');
     }
 
     public static function fragmentedControlFrame(): self
     {
-        return new self(WsCode::FragmentedControlFrame, CloseCode::ProtocolError, 'A control frame must not be fragmented.');
+        return new self(code: WsCode::FragmentedControlFrame, closeCode: CloseCode::ProtocolError, message: 'A control frame must not be fragmented.');
     }
 
     public static function frameTooLarge(): self
     {
-        return new self(WsCode::FrameTooLarge, CloseCode::MessageTooBig, 'The frame payload exceeds the configured limit.');
+        return new self(code: WsCode::FrameTooLarge, closeCode: CloseCode::MessageTooBig, message: 'The frame payload exceeds the configured limit.');
     }
 
     public static function nonMinimalLength(): self
     {
-        return new self(WsCode::NonMinimalLength, CloseCode::ProtocolError, 'The payload length must use the shortest encoding.');
+        return new self(code: WsCode::NonMinimalLength, closeCode: CloseCode::ProtocolError, message: 'The payload length must use the shortest encoding.');
     }
 
     public static function lengthOutOfRange(): self
     {
-        return new self(WsCode::LengthOutOfRange, CloseCode::ProtocolError, 'The most significant bit of a 64-bit payload length must be 0.');
+        return new self(code: WsCode::LengthOutOfRange, closeCode: CloseCode::ProtocolError, message: 'The most significant bit of a 64-bit payload length must be 0.');
     }
 
     public static function messageTooLarge(): self
     {
-        return new self(WsCode::MessageTooLarge, CloseCode::MessageTooBig, 'The message exceeds the configured limit.');
+        return new self(code: WsCode::MessageTooLarge, closeCode: CloseCode::MessageTooBig, message: 'The message exceeds the configured limit.');
     }
 
     public static function unexpectedContinuation(): self
     {
-        return new self(WsCode::UnexpectedContinuation, CloseCode::ProtocolError, 'A continuation frame arrived without a message to continue.');
+        return new self(code: WsCode::UnexpectedContinuation, closeCode: CloseCode::ProtocolError, message: 'A continuation frame arrived without a message to continue.');
     }
 
     public static function interleavedDataFrame(): self
     {
-        return new self(WsCode::InterleavedDataFrame, CloseCode::ProtocolError, 'A new data frame arrived before the fragmented message ended.');
+        return new self(code: WsCode::InterleavedDataFrame, closeCode: CloseCode::ProtocolError, message: 'A new data frame arrived before the fragmented message ended.');
     }
 
     public static function invalidUtf8(): self
     {
-        return new self(WsCode::InvalidUtf8, CloseCode::InvalidPayload, 'A text message must be valid UTF-8.');
+        return new self(code: WsCode::InvalidUtf8, closeCode: CloseCode::InvalidPayload, message: 'A text message must be valid UTF-8.');
     }
 
     public static function invalidClosePayload(): self
     {
-        return new self(WsCode::InvalidClosePayload, CloseCode::ProtocolError, 'A Close payload is empty or starts with a 2-byte status code.');
+        return new self(code: WsCode::InvalidClosePayload, closeCode: CloseCode::ProtocolError, message: 'A Close payload is empty or starts with a 2-byte status code.');
     }
 
     public static function invalidCloseCode(): self
     {
-        return new self(WsCode::InvalidCloseCode, CloseCode::ProtocolError, 'The Close frame carries a status code a peer may not send.');
+        return new self(code: WsCode::InvalidCloseCode, closeCode: CloseCode::ProtocolError, message: 'The Close frame carries a status code a peer may not send.');
     }
 
     public static function invalidCloseReason(): self
     {
-        return new self(WsCode::InvalidCloseReason, CloseCode::InvalidPayload, 'The reason of a Close frame must be valid UTF-8.');
+        return new self(code: WsCode::InvalidCloseReason, closeCode: CloseCode::InvalidPayload, message: 'The reason of a Close frame must be valid UTF-8.');
     }
 }

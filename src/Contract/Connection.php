@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Contract;
 
+use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+use KaririCode\WebSocket\Core\Message\Message;
 use KaririCode\WebSocket\Enum\CloseCode;
 use KaririCode\WebSocket\Enum\ConnectionState;
-use KaririCode\WebSocket\Handshake\HandshakeRequest;
-use KaririCode\WebSocket\Message\Message;
 
 /**
  * One WebSocket connection as the application sees it, from the accepted

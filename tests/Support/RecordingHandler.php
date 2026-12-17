@@ -6,7 +6,7 @@ namespace KaririCode\WebSocket\Tests\Support;
 
 use KaririCode\WebSocket\Contract\Connection;
 use KaririCode\WebSocket\Contract\MessageHandler;
-use KaririCode\WebSocket\Message\Message;
+use KaririCode\WebSocket\Core\Message\Message;
 
 /**
  * A message handler that records every event and can run a test's code
