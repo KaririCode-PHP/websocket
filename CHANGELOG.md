@@ -37,6 +37,8 @@ names and their code, and only their namespaces change.
   package calls `KaririCode\WebSocket\Contract\MessageHandler::onClose()`
   with named arguments (§30), and PHP binds a named argument by the name
   the implementation gives.
+- The lock moves to kariricode/contract 2.16.1, kariricode/exception
+  2.1.12, kariricode/http 5.0.0 and kariricode/router 5.0.0.
 
 ### Added
 
