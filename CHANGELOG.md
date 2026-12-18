@@ -37,7 +37,10 @@ The README's "Upgrading from 5.x" maps every 5.x named constructor.
   `$origin`, `$subprotocol`, `$header`).
 - **Breaking:** requires kariricode/http ^6.0.1 and kariricode/router
   ^6.0.1.
-- Tests carry `#[Test]` and no `test` prefix (§19.8).
+- Tests carry `#[Test]` and no `test` prefix (§19.8). They check the answer
+  of every category a handler failure can have (ADR-007), the frame parser
+  at an offset, and a read of many frames: 13 mutants escape, against 20 in
+  5.0.0.
 - Declares KaririCode Specification 4.8.1; the toolchain is kcode 1.9.0.
 - The lock moves to kariricode/contract 2.17.1, kariricode/exception 2.2.1,
   kariricode/http 6.0.1 and kariricode/router 6.0.1.
