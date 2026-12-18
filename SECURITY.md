@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 5.x | yes |
-| < 5.0 | no |
+| 6.x | yes |
+| < 6.0 | no |
 
 ## Reporting a vulnerability
 
@@ -60,6 +60,6 @@ open connections. Requirement texts:
 | V4.4.1 WSS | 1 | `Integration\TlsContext` carries the TLS configuration when the application's loop terminates TLS | terminate TLS at a reverse proxy or with `TlsContext`; never serve `ws://` | `theTlsContextCarriesTheConfigurationWithoutCompression` |
 | V4.4.2 Origin check | 2 | `HandshakeNegotiator(allowedOrigins: [...])` refuses other origins with 403 (1830), comparing without regard to case | list the application's origins | `theOriginAllowListIsEnforced` |
 | V4.4.3, V4.4.4 WebSocket session tokens | 2 | `HandshakeRequest` exposes the cookies and headers of the handshake | authenticate in `onOpen` from the HTTPS session or a dedicated token, and close the connection when that fails | threat model (out of scope) |
-| V15.2.2 resource-demanding functionality | 2 | the handshake head is capped at 8192 bytes (431, 1820); frame and message lengths are checked against `maxPayloadSize` and `maxMessageSize` before the payload arrives (1009); a client that stops reading is dropped above `maxBufferedOutput` (16 MiB); a client that ignores Close is dropped after `closeTimeout` | limit connections and rates at a reverse proxy | `aHeadAboveTheLimitIsRefusedWithOrWithoutItsEnd`, `theLimitIsEnforcedBeforeThePayloadArrives`, `theLimitCountsEveryFragment`, `aClientThatStopsReadingIsDroppedAtTheOutputLimit`, `aClientThatIgnoresTheServersCloseIsDroppedAfterTheCloseTimeout` |
+| V15.2.2 resource-demanding functionality | 2 | the handshake head is capped at 8192 bytes (431, 1820); frame and message lengths are checked against `maxPayloadSize` and `maxMessageSize` before the payload arrives (1009); a client that stops reading is dropped above `maxBufferedOutput` (16 MiB); a client that ignores Close is dropped after `closeTimeout`; the frames of one read are parsed by offset, so a burst of small frames costs time linear in its size (ADR-009) | limit connections and rates at a reverse proxy | `aReadOfManyFramesKeepsTheCutFrameForTheNextRead`, `aHeadAboveTheLimitIsRefusedWithOrWithoutItsEnd`, `theLimitIsEnforcedBeforeThePayloadArrives`, `theLimitCountsEveryFragment`, `aClientThatStopsReadingIsDroppedAtTheOutputLimit`, `aClientThatIgnoresTheServersCloseIsDroppedAfterTheCloseTimeout` |
 | V16.5.1 generic error messages | 2 | refusals are fixed responses and exception messages are fixed text (E-047) | — | `aRejectionIsAFixedResponse` |
 | V16.5.3 fail securely | 2 | a handler exception is caught per callback: `onError`, then Close 1011; exceptions from `onError` and `onClose` do not escape | — | `aProtocolErrorClosesWithItsCode`, `exceptionsFromOnErrorAndOnCloseDoNotEscape` |

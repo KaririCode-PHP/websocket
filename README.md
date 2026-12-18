@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 RFC 6455 WebSocket server with strict frame parsing and handshake, the closing handshake, a connection pool and routing.
 
@@ -25,6 +26,7 @@ names.
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
+- [Upgrading](#upgrading)
 - [Development](#development)
 - [Documentation](#documentation)
 - [Security](#security)
@@ -159,28 +161,73 @@ your own built on `Integration\TlsContext`, which turns kariricode/http's
 
 ## Errors
 
-Each failure is a final exception in a kariricode/contract family, with a code
-from block 1800–1899 (prefix `WS`):
+Each code of block 1800–1899 (prefix `WS`) has its own final class, built
+only by its named constructors ([ADR-008](docs/adr/ADR-008-one-class-per-failure.md)).
+Every one implements `WebSocketException`, which declares `$errorCode`; the
+interfaces `FrameException` (1800–1814, with `$closeCode`),
+`HandshakeException` (1820–1831, with `$status`), `InvalidMessageException`
+(1840–1845), `ConnectionException` (1850, 1851) and
+`InvalidConfigurationException` (1860–1863) keep the names of the 5.x
+classes, so a `catch` of them keeps working.
 
-| Exception | Family | Codes |
-|---|---|---|
-| `FrameException` | Protocol, with the close code sent | 1800–1814 |
-| `HandshakeException` | Protocol, with the HTTP status sent | 1820–1831 |
-| `InvalidMessageException` | Validation | 1840–1845 |
-| `ConnectionException` | Runtime | 1850–1851 |
-| `InvalidConfigurationException` | Configuration | 1860–1863 |
-| `UnsupportedRequestException` | Validation | 1870 |
+| Code | Exception | Interface | Family | Named constructor |
+|---|---|---|---|---|
+| 1800 | `ReservedOpcodeException` | `FrameException` | Protocol, with the `CloseCode` to send | `inFrame()` |
+| 1801 | `ReservedBitsException` | `FrameException` | Protocol, with the `CloseCode` to send | `withoutExtension()` |
+| 1802 | `UnmaskedClientFrameException` | `FrameException` | Protocol, with the `CloseCode` to send | `fromClient()` |
+| 1803 | `ControlFrameTooLargeException` | `FrameException` | Protocol, with the `CloseCode` to send | `above125Bytes()` |
+| 1804 | `FragmentedControlFrameException` | `FrameException` | Protocol, with the `CloseCode` to send | `received()` |
+| 1805 | `FrameTooLargeException` | `FrameException` | Protocol, with the `CloseCode` to send | `aboveLimit()` |
+| 1806 | `NonMinimalLengthException` | `FrameException` | Protocol, with the `CloseCode` to send | `encoded()` |
+| 1807 | `LengthOutOfRangeException` | `FrameException` | Protocol, with the `CloseCode` to send | `highBitSet()` |
+| 1808 | `MessageTooLargeException` | `FrameException` | Protocol, with the `CloseCode` to send | `aboveLimit()` |
+| 1809 | `UnexpectedContinuationException` | `FrameException` | Protocol, with the `CloseCode` to send | `withoutMessage()` |
+| 1810 | `InterleavedDataFrameException` | `FrameException` | Protocol, with the `CloseCode` to send | `beforeMessageEnded()` |
+| 1811 | `InvalidUtf8Exception` | `FrameException` | Protocol, with the `CloseCode` to send | `inTextMessage()` |
+| 1812 | `InvalidClosePayloadException` | `FrameException` | Protocol, with the `CloseCode` to send | `malformed()` |
+| 1813 | `InvalidCloseCodeException` | `FrameException` | Protocol, with the `CloseCode` to send | `notSendableByPeer()` |
+| 1814 | `InvalidCloseReasonException` | `FrameException` | Protocol, with the `CloseCode` to send | `notUtf8()` |
+| 1820 | `HandshakeTooLargeException` | `HandshakeException` | Protocol, with the HTTP status to answer | `aboveLimit()` |
+| 1821 | `MalformedRequestLineException` | `HandshakeException` | Protocol, with the HTTP status to answer | `malformed()` |
+| 1822 | `MethodNotGetException` | `HandshakeException` | Protocol, with the HTTP status to answer | `forHandshake()` |
+| 1823 | `UnsupportedHttpVersionException` | `HandshakeException` | Protocol, with the HTTP status to answer | `notHttp11()` |
+| 1824 | `MalformedHeaderException` | `HandshakeException` | Protocol, with the HTTP status to answer | `breaksGrammar()` |
+| 1825 | `MissingHostException` | `HandshakeException` | Protocol, with the HTTP status to answer | `inHandshake()` |
+| 1826 | `MissingUpgradeException` | `HandshakeException` | Protocol, with the HTTP status to answer | `withoutWebSocket()` |
+| 1827 | `MissingConnectionUpgradeException` | `HandshakeException` | Protocol, with the HTTP status to answer | `withoutUpgrade()` |
+| 1828 | `UnsupportedVersionException` | `HandshakeException` | Protocol, with the HTTP status to answer | `not13()` |
+| 1829 | `InvalidKeyException` | `HandshakeException` | Protocol, with the HTTP status to answer | `not16Bytes()` |
+| 1830 | `OriginRejectedException` | `HandshakeException` | Protocol, with the HTTP status to answer | `notAllowed()` |
+| 1831 | `DuplicateHeaderException` | `HandshakeException` | Protocol, with the HTTP status to answer | `listedTwice()` |
+| 1840 | `TextNotUtf8Exception` | `InvalidMessageException` | Configuration | `forMessage()` |
+| 1841 | `CloseReasonTooLongException` | `InvalidMessageException` | Configuration | `above123Bytes()` |
+| 1842 | `CloseReasonNotUtf8Exception` | `InvalidMessageException` | Configuration | `forClose()` |
+| 1843 | `UnsendableCloseCodeException` | `InvalidMessageException` | Configuration | `reserved()` |
+| 1844 | `ControlPayloadTooLargeException` | `InvalidMessageException` | Configuration | `above125Bytes()` |
+| 1845 | `ControlOpcodeInMessageException` | `InvalidMessageException` | Configuration | `forAssembler()` |
+| 1850 | `ConnectionClosedException` | `ConnectionException` | Runtime | `cannotSend()` |
+| 1851 | `BindFailedException` | `ConnectionException` | Runtime | `onAddress()` |
+| 1860 | `InvalidLimitException` | `InvalidConfigurationException` | Configuration | `belowOne()` |
+| 1861 | `InvalidTimeoutException` | `InvalidConfigurationException` | Configuration | `negative()` |
+| 1862 | `InvalidOriginException` | `InvalidConfigurationException` | Configuration | `notSchemeHostPort()` |
+| 1863 | `InvalidSubprotocolException` | `InvalidConfigurationException` | Configuration | `notAToken()` |
+| 1870 | `UnsupportedRequestException` | — | Configuration | `notAConnection()` |
 
 Messages name the rule that failed and never repeat a value the client sent;
-a refused handshake gets a fixed response.
+a refused handshake gets a fixed response. The names of the application's
+own limits, timeouts, origins and subprotocols, and the single-valued header
+sent twice, are quoted, and are typed data too (`$limit`, `$timeout`,
+`$origin`, `$subprotocol`, `$header`); the close code an application tried
+to send (`$requested`) and the address a server could not bind (`$address`)
+are typed data only.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 | Error codes | WS 1800–1899 |
@@ -190,15 +237,55 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 30 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 70 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+
+## Upgrading
+
+### From 5.x
+
+6.0.0 gives each failure its own final class (ADR-008). The codes keep
+their values; the requirement moves to kariricode/http and
+kariricode/router 6.0.1.
+
+| 5.x | 6.0 |
+|---|---|
+| `FrameException::reservedOpcode()`, `reservedBits()`, `unmaskedClientFrame()` | `ReservedOpcodeException::inFrame()`, `ReservedBitsException::withoutExtension()`, `UnmaskedClientFrameException::fromClient()` |
+| `FrameException::controlFrameTooLarge()`, `fragmentedControlFrame()`, `frameTooLarge()` | `ControlFrameTooLargeException::above125Bytes()`, `FragmentedControlFrameException::received()`, `FrameTooLargeException::aboveLimit()` |
+| `FrameException::nonMinimalLength()`, `lengthOutOfRange()`, `messageTooLarge()` | `NonMinimalLengthException::encoded()`, `LengthOutOfRangeException::highBitSet()`, `MessageTooLargeException::aboveLimit()` |
+| `FrameException::unexpectedContinuation()`, `interleavedDataFrame()`, `invalidUtf8()` | `UnexpectedContinuationException::withoutMessage()`, `InterleavedDataFrameException::beforeMessageEnded()`, `InvalidUtf8Exception::inTextMessage()` |
+| `FrameException::invalidClosePayload()`, `invalidCloseCode()`, `invalidCloseReason()` | `InvalidClosePayloadException::malformed()`, `InvalidCloseCodeException::notSendableByPeer()`, `InvalidCloseReasonException::notUtf8()` |
+| `HandshakeException::tooLarge()`, `malformedRequestLine()`, `methodNotGet()`, `unsupportedHttpVersion()` | `HandshakeTooLargeException::aboveLimit()`, `MalformedRequestLineException::malformed()`, `MethodNotGetException::forHandshake()`, `UnsupportedHttpVersionException::notHttp11()` |
+| `HandshakeException::malformedHeader()`, `missingHost()`, `missingUpgrade()`, `missingConnectionUpgrade()` | `MalformedHeaderException::breaksGrammar()`, `MissingHostException::inHandshake()`, `MissingUpgradeException::withoutWebSocket()`, `MissingConnectionUpgradeException::withoutUpgrade()` |
+| `HandshakeException::unsupportedVersion()`, `invalidKey()`, `originRejected()`, `duplicateHeader($name)` | `UnsupportedVersionException::not13()`, `InvalidKeyException::not16Bytes()`, `OriginRejectedException::notAllowed()`, `DuplicateHeaderException::listedTwice($header)` |
+| `InvalidMessageException::textNotUtf8()`, `closeReasonTooLong()`, `closeReasonNotUtf8()` | `TextNotUtf8Exception::forMessage()`, `CloseReasonTooLongException::above123Bytes()`, `CloseReasonNotUtf8Exception::forClose()` |
+| `InvalidMessageException::unsendableCloseCode($code)`, `controlPayloadTooLarge()`, `controlOpcodeInMessage()` | `UnsendableCloseCodeException::reserved($requested)`, `ControlPayloadTooLargeException::above125Bytes()`, `ControlOpcodeInMessageException::forAssembler()` |
+| `ConnectionException::notOpen()`, `bindFailed($address)` | `ConnectionClosedException::cannotSend()`, `BindFailedException::onAddress($address)` |
+| `InvalidConfigurationException::nonPositiveLimit($name)`, `negativeTimeout($name)` | `InvalidLimitException::belowOne($limit)`, `InvalidTimeoutException::negative($timeout)` |
+| `InvalidConfigurationException::invalidOrigin($origin)`, `invalidSubprotocol($subprotocol)` | `InvalidOriginException::notSchemeHostPort($origin)`, `InvalidSubprotocolException::notAToken($subprotocol)` |
+| `UnsupportedRequestException::notAConnection()` | unchanged |
+
+- `FrameException`, `HandshakeException`, `InvalidMessageException`,
+  `ConnectionException` and `InvalidConfigurationException` are interfaces
+  now: a `catch` of them keeps working, and so do `$e->closeCode` and
+  `$e->status`.
+- The outgoing messages and frames of the wrong form (1840–1845) and
+  `WebSocketNormalizer` given something other than a connection (1870) are
+  Configuration failures, no longer Validation ones: a `catch` of
+  `Validation` no longer takes them. A handler that throws one still closes
+  its connection with 1011, as in 5.x.
+- The messages of 1843 and 1851 no longer name the close code and the
+  address; read `$requested` and `$address`.
+- `FrameParser::parse()` takes an optional offset into the buffer
+  (ADR-009); a call without it reads the front of the buffer, as before.
 
 ## Development
 
 ```bash
 composer install
-kcode init          # KaririCode Devkit 1.8.0: installs the pinned toolchain into .kcode/
+kcode init          # KaririCode Devkit 1.9.0: installs the pinned toolchain into .kcode/
 composer check      # style, PHPStan (max), Psalm (1), complexity, tests, mutation
 composer security   # composer audit (runtime and toolchain), secret scan
+composer perf-cachegrind   # the websocket-messages lane against its baseline (Valgrind; ADR-009)
 ```
 
 ## Documentation
@@ -213,6 +300,9 @@ composer security   # composer audit (runtime and toolchain), secret scan
 | [ADR-005](docs/adr/ADR-005-handshake-validation.md) | handshake validation, origins |
 | [ADR-006](docs/adr/ADR-006-toolchain-through-kcode.md) | quality gates |
 | [ADR-007](docs/adr/ADR-007-handler-failures-by-category.md) | handler failures by category |
+| [ADR-008](docs/adr/ADR-008-one-class-per-failure.md) | one final class per failure |
+| [ADR-009](docs/adr/ADR-009-the-message-lane.md) | the message lane, frames read by offset |
+| [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) | the gates of Specification 4.8.1, measured |
 | [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md) | the gates of Specification 4.6.0, measured |
 | [Quality report](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 gates and deviations |
 | [Security policy](SECURITY.md) | reporting, threat model |

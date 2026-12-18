@@ -1,0 +1,14 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.28",
+    "lanes": {
+        "websocket-messages/jit": {
+            "instructions": 5847398,
+            "ratio": null
+        },
+        "websocket-messages/opcache": {
+            "instructions": 3662979,
+            "ratio": null
+        }
+    }
+}

@@ -6,7 +6,11 @@ namespace KaririCode\WebSocket\Core\Frame;
 
 use KaririCode\WebSocket\Enum\CloseCode;
 use KaririCode\WebSocket\Enum\Opcode;
+use KaririCode\WebSocket\Exception\CloseReasonNotUtf8Exception;
+use KaririCode\WebSocket\Exception\CloseReasonTooLongException;
+use KaririCode\WebSocket\Exception\ControlPayloadTooLargeException;
 use KaririCode\WebSocket\Exception\InvalidMessageException;
+use KaririCode\WebSocket\Exception\UnsendableCloseCodeException;
 
 /**
  * One WebSocket frame (RFC 6455 §5): the FIN bit, the opcode, the payload
@@ -47,7 +51,7 @@ final readonly class Frame
         public bool $masked = false,
     ) {
         if ($opcode->isControl() && (!$fin || strlen($payload) > 125)) {
-            throw InvalidMessageException::controlPayloadTooLarge();
+            throw ControlPayloadTooLargeException::above125Bytes();
         }
     }
 
@@ -71,15 +75,15 @@ final readonly class Frame
         $value = $code instanceof CloseCode ? $code->value : $code;
 
         if (!CloseCode::isValid($value)) {
-            throw InvalidMessageException::unsendableCloseCode($value);
+            throw UnsendableCloseCodeException::reserved($value);
         }
 
         if (strlen($reason) > 123) {
-            throw InvalidMessageException::closeReasonTooLong();
+            throw CloseReasonTooLongException::above123Bytes();
         }
 
         if (preg_match('//u', $reason) !== 1) {
-            throw InvalidMessageException::closeReasonNotUtf8();
+            throw CloseReasonNotUtf8Exception::forClose();
         }
 
         return new self(fin: true, opcode: Opcode::Close, payload: pack('n', $value) . $reason);

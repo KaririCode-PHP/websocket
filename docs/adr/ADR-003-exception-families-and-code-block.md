@@ -67,3 +67,15 @@ messages.
 - KaririCode Spec V4.3.3 §8.4, E-047; kariricode/exception CODE-BLOCKS.md.
 - RFC 6455 §7.4 (status codes); RFC 9110 §15 (status codes).
 - https://www.rfc-editor.org/rfc/rfc6455#section-7.4
+
+## Amendment (6.0.0, 2026-12-18)
+
+ADR-008 gives each code its own final class. Five of the six classes of
+this record become interfaces of the same names (`FrameException`,
+`HandshakeException`, `InvalidMessageException`, `ConnectionException`,
+`InvalidConfigurationException`), and `UnsupportedRequestException` stays
+a final class; 1840–1845 and 1870 become Configuration failures. The close
+code to send, the HTTP status to answer, the block, its layout and the
+rule that messages never repeat what a client sent stay as this record
+decided; the close code an application tried to send and the bind address
+move from the messages to typed data.

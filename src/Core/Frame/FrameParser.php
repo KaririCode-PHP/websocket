@@ -5,13 +5,22 @@ declare(strict_types=1);
 namespace KaririCode\WebSocket\Core\Frame;
 
 use KaririCode\WebSocket\Enum\Opcode;
-use KaririCode\WebSocket\Exception\FrameException;
-use KaririCode\WebSocket\Exception\InvalidConfigurationException;
+use KaririCode\WebSocket\Exception\ControlFrameTooLargeException;
+use KaririCode\WebSocket\Exception\FragmentedControlFrameException;
+use KaririCode\WebSocket\Exception\FrameTooLargeException;
+use KaririCode\WebSocket\Exception\InvalidLimitException;
+use KaririCode\WebSocket\Exception\LengthOutOfRangeException;
+use KaririCode\WebSocket\Exception\NonMinimalLengthException;
+use KaririCode\WebSocket\Exception\ReservedBitsException;
+use KaririCode\WebSocket\Exception\ReservedOpcodeException;
+use KaririCode\WebSocket\Exception\UnmaskedClientFrameException;
 
 /**
- * Reads one frame from the front of a byte buffer (RFC 6455 §5.2) and
- * says how many bytes it used, or null when the frame is not complete
- * yet. Every header rule is checked as soon as its bytes are there, before
+ * Reads one frame from a byte buffer, at its front or at an offset (RFC
+ * 6455 §5.2), and says how many bytes it used, or null when the frame is
+ * not complete yet. A reader that holds many frames advances the offset
+ * instead of cutting the buffer after each frame, so a burst of small
+ * frames costs time linear in its size. Every header rule is checked as soon as its bytes are there, before
  * the payload arrives: reserved bits and opcodes, the client mask, control
  * frames that are fragmented or longer than 125 bytes, lengths that are
  * not minimal or have the top bit set, and the payload limit. A client
@@ -20,7 +29,8 @@ use KaririCode\WebSocket\Exception\InvalidConfigurationException;
  * ARFA 1.3: P2 (bytes → Frame, the first stage of the read path).
  * Spec V4.3.3: final readonly, no state between calls.
  *
- * Preconditions: $maxPayloadSize ≥ 1 (InvalidConfigurationException 1860).
+ * Preconditions: $maxPayloadSize ≥ 1 (InvalidLimitException 1860);
+ * 0 ≤ $offset ≤ strlen($buffer).
  * $requireMask is true for a server (client frames must be masked); false
  * accepts masked and unmasked frames alike.
  *
@@ -30,11 +40,13 @@ use KaririCode\WebSocket\Exception\InvalidConfigurationException;
  *
  * Example:
  *
- *     $result = (new FrameParser(maxPayloadSize: 65536))->parse($buffer);
- *     if ($result !== null) {
+ *     $parser = new FrameParser(maxPayloadSize: 65536);
+ *     $offset = 0;
+ *     while (($result = $parser->parse($buffer, $offset)) !== null) {
  *         [$frame, $used] = $result;
- *         $buffer = substr($buffer, $used);
+ *         $offset += $used;
  *     }
+ *     $buffer = substr($buffer, $offset);
  *
  * References: RFC 6455 §5.1 (masking), §5.2 (base framing, minimal
  * length), §5.3 (masking key), §5.5 (control frames), §10.4 (limits);
@@ -51,40 +63,40 @@ final readonly class FrameParser
         public bool $requireMask = true,
     ) {
         if ($maxPayloadSize < 1) {
-            throw InvalidConfigurationException::nonPositiveLimit('maxPayloadSize');
+            throw InvalidLimitException::belowOne('maxPayloadSize');
         }
     }
 
     /**
-     * @return array{Frame, int}|null the frame and the bytes it used, or null for more data
+     * @return array{Frame, int}|null the frame and the bytes it used from $offset, or null for more data
      */
-    public function parse(string $buffer): ?array
+    public function parse(string $buffer, int $offset = 0): ?array
     {
-        if (strlen($buffer) < 2) {
+        if (strlen($buffer) < $offset + 2) {
             return null;
         }
 
-        $first = ord($buffer[0]);
-        $second = ord($buffer[1]);
+        $first = ord($buffer[$offset]);
+        $second = ord($buffer[$offset + 1]);
         $opcode = $this->opcode($first, $second);
-        $header = $this->length($buffer, $second & 0x7F);
+        $header = $this->length(buffer: $buffer, offset: $offset, short: $second & 0x7F);
 
         if ($header === null) {
             return null;
         }
 
-        [$length, $offset] = $header;
+        [$length, $key] = $header;
         $masked = ($second & 0x80) !== 0;
-        $end = $offset + ($masked ? 4 : 0) + $length;
+        $used = $key + ($masked ? 4 : 0) + $length;
 
-        if (strlen($buffer) < $end) {
+        if (strlen($buffer) < $offset + $used) {
             return null;
         }
 
-        $payload = substr($buffer, $end - $length, $length);
-        $payload = $masked ? self::applyMask($payload, substr($buffer, $offset, 4)) : $payload;
+        $payload = substr($buffer, $offset + $used - $length, $length);
+        $payload = $masked ? self::applyMask($payload, substr($buffer, $offset + $key, 4)) : $payload;
 
-        return [new Frame(fin: ($first & 0x80) !== 0, opcode: $opcode, payload: $payload, masked: $masked), $end];
+        return [new Frame(fin: ($first & 0x80) !== 0, opcode: $opcode, payload: $payload, masked: $masked), $used];
     }
 
     /**
@@ -100,64 +112,65 @@ final readonly class FrameParser
     private function opcode(int $first, int $second): Opcode
     {
         if (($first & 0x70) !== 0) {
-            throw FrameException::reservedBits();
+            throw ReservedBitsException::withoutExtension();
         }
 
-        $opcode = Opcode::tryFrom($first & 0x0F) ?? throw FrameException::reservedOpcode();
+        $opcode = Opcode::tryFrom($first & 0x0F) ?? throw ReservedOpcodeException::inFrame();
 
         if ($this->requireMask && ($second & 0x80) === 0) {
-            throw FrameException::unmaskedClientFrame();
+            throw UnmaskedClientFrameException::fromClient();
         }
 
         if ($opcode->isControl() && ($first & 0x80) === 0) {
-            throw FrameException::fragmentedControlFrame();
+            throw FragmentedControlFrameException::received();
         }
 
-        return $opcode->isControl() && ($second & 0x7F) > 125 ? throw FrameException::controlFrameTooLarge() : $opcode;
+        return $opcode->isControl() && ($second & 0x7F) > 125 ? throw ControlFrameTooLargeException::above125Bytes() : $opcode;
     }
 
     /**
-     * The payload length and the offset after it, or null while the
-     * extended length is still missing.
+     * The payload length and the header bytes before the masking key, or
+     * null while the extended length is still missing.
      *
      * @return array{int, int}|null
      */
-    private function length(string $buffer, int $short): ?array
+    private function length(string $buffer, int $offset, int $short): ?array
     {
         $header = match ($short) {
-            126 => self::extended(buffer: $buffer, bytes: 2, minimum: 126),
-            127 => self::extended(buffer: $buffer, bytes: 8, minimum: 65536),
+            126 => self::extended(buffer: $buffer, at: $offset + 2, bytes: 2, minimum: 126),
+            127 => self::extended(buffer: $buffer, at: $offset + 2, bytes: 8, minimum: 65536),
             default => [$short, 2],
         };
 
         if ($header !== null && $header[0] > $this->maxPayloadSize) {
-            throw FrameException::frameTooLarge();
+            throw FrameTooLargeException::aboveLimit();
         }
 
         return $header;
     }
 
     /**
-     * A 16- or 64-bit length in network order, which must need its size.
+     * A 16- or 64-bit length in network order at $at, which must need its
+     * size.
      *
      * @return array{int, int}|null
      */
-    private static function extended(string $buffer, int $bytes, int $minimum): ?array
+    private static function extended(string $buffer, int $at, int $bytes, int $minimum): ?array
     {
-        if (strlen($buffer) < 2 + $bytes) {
+        if (strlen($buffer) < $at + $bytes) {
             return null;
         }
 
-        if ((ord($buffer[2]) & 0x80) !== 0 && $bytes === 8) {
-            throw FrameException::lengthOutOfRange();
+        if ((ord($buffer[$at]) & 0x80) !== 0 && $bytes === 8) {
+            throw LengthOutOfRangeException::highBitSet();
         }
 
         $length = 0;
 
-        foreach (str_split(substr($buffer, 2, $bytes)) as $byte) {
+        foreach (str_split(substr($buffer, $at, $bytes)) as $byte) {
             $length = ($length << 8) | ord($byte);
         }
 
-        return $length < $minimum ? throw FrameException::nonMinimalLength() : [$length, 2 + $bytes];
+        return $length < $minimum ? throw NonMinimalLengthException::encoded() : [$length, 2 + $bytes];
     }
 }

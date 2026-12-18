@@ -75,6 +75,20 @@ final class FrameParserTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('lengths')]
+    public function everyLengthEncodingIsReadAtAnOffset(int $length): void
+    {
+        $payload = str_repeat('a', $length);
+        $bytes = Client::frame(0x2, $payload);
+
+        $result = (new FrameParser())->parse(Client::text('first') . $bytes . 'next frame', strlen(Client::text('first')));
+
+        self::assertNotNull($result);
+        self::assertSame($payload, $result[0]->payload);
+        self::assertSame(strlen($bytes), $result[1], 'the bytes it used, counted from the offset');
+    }
+
+    #[Test]
     public function aLargeSixteenBitLengthIsNotMistakenForA64BitOne(): void
     {
         $payload = str_repeat('b', 40000);
@@ -176,6 +190,38 @@ final class FrameParserTest extends TestCase
             self::assertSame($code, $e->errorCode);
             self::assertSame($closeCode, $e->closeCode);
         }
+    }
+
+    #[Test]
+    #[DataProvider('violations')]
+    public function aBrokenRuleIsFoundAtAnOffset(string $bytes, WsCode $code, CloseCode $closeCode): void
+    {
+        try {
+            (new FrameParser())->parse(Client::text('fine') . $bytes, strlen(Client::text('fine')));
+            self::fail('the frame was accepted');
+        } catch (FrameException $e) {
+            self::assertSame($code, $e->errorCode);
+            self::assertSame($closeCode, $e->closeCode);
+        }
+    }
+
+    #[Test]
+    public function anIncompleteFrameAtAnOffsetWaitsForMoreBytes(): void
+    {
+        $parser = new FrameParser();
+        $first = Client::text('first');
+        $medium = Client::frame(0x2, str_repeat('m', 300));
+        $long = Client::frame(0x2, str_repeat('l', 70000));
+
+        foreach ([1, 3, 5, strlen($medium) - 1] as $cut) {
+            self::assertNull($parser->parse($first . substr($medium, 0, $cut), strlen($first)), 'a 16-bit frame cut after ' . $cut . ' bytes');
+        }
+
+        foreach ([9, 13, strlen($long) - 1] as $cut) {
+            self::assertNull($parser->parse($first . substr($long, 0, $cut), strlen($first)), 'a 64-bit frame cut after ' . $cut . ' bytes');
+        }
+
+        self::assertNull($parser->parse($first, strlen($first)), 'nothing after the offset');
     }
 
     #[Test]

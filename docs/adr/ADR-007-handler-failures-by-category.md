@@ -85,3 +85,11 @@ naming an invoice that does not exist lost its connection, and learnt only
 - KaririCode Specification ADR-001, decisions 3 and 5; kariricode/exception
   ADR-005 (`Category`, `Failure`).
 - ADR-002 (handlers and closing), ADR-003 (exception families).
+
+## Amendment (6.0.0, 2026-12-18)
+
+ADR-008 makes the failures of `InvalidMessageException` (1840–1845)
+Configuration failures, so their family gives the 1011 close by itself and
+`Session` drops their special case. A `ConnectionException` thrown from a
+handler still closes with 1011 whatever its family. The table above is
+unchanged.

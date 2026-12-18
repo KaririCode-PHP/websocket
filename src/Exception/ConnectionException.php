@@ -4,44 +4,34 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Exception;
 
-use KaririCode\Exception\RuntimeException;
+// ── Exception: ConnectionException ───────────────────────────────────
+// A connection or a server that cannot go on (codes 1850, 1851).
+// ─────────────────────────────────────────────────────────────────────
 
 /**
- * A connection or the server socket cannot do what was asked right now:
- * data or a ping for a connection that is closing or closed, or a listen
- * address the operating system refused. The same call can succeed on
- * another connection or after the address is free.
+ * A send on a connection that is closing or closed, or a server that
+ * cannot listen on its address.
  *
- * Preconditions: none.
+ * Implemented by the final failures BindFailedException (WS_1851),
+ * ConnectionClosedException (WS_1850). Since 6.0.0 it is an interface:
+ * each failure is its own final class (ADR-008), and a catch of this name
+ * keeps working.
  *
- * Thread-safety: an exception belongs to the call that threw it.
+ * Preconditions: implemented only by the final exceptions of this
+ * namespace.
+ *
+ * Thread-safety: an interface.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     try {
- *         $connection->send(Message::text('update'));
- *     } catch (ConnectionException) {
- *         // the client left between the check and the send
- *     }
+ *     try { $connection->send($message); } catch (ConnectionException $e) { $logger->info($e->getMessage()); }
  *
- * References: RFC 6455 §7.1.1–§7.1.4 (closing); PHP manual,
- * stream_socket_server(); ADR-003.
+ * References: KaririCode Specification 4.8.1 §8.4; ADR-003, ADR-008.
  *
- * @see https://www.rfc-editor.org/rfc/rfc6455#section-7.1
+ * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
  *
  * @api
  */
-final class ConnectionException extends RuntimeException
-{
-    public static function notOpen(): self
-    {
-        return new self(WsCode::NotOpen, 'The connection is closing or closed; nothing more can be sent.');
-    }
-
-    public static function bindFailed(string $address): self
-    {
-        return new self(WsCode::BindFailed, sprintf('The server could not listen on %s.', self::quote($address)));
-    }
-}
+interface ConnectionException extends WebSocketException {}

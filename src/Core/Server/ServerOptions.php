@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\WebSocket\Core\Server;
 
 use KaririCode\WebSocket\Exception\InvalidConfigurationException;
+use KaririCode\WebSocket\Exception\InvalidLimitException;
+use KaririCode\WebSocket\Exception\InvalidTimeoutException;
 
 /**
  * The limits and timeouts of a WebSocketServer: the largest frame and
@@ -49,13 +51,13 @@ final readonly class ServerOptions
     ) {
         foreach (['maxPayloadSize' => $maxPayloadSize, 'maxMessageSize' => $maxMessageSize, 'maxBufferedOutput' => $maxBufferedOutput, 'readChunk' => $readChunk] as $name => $size) {
             if ($size < 1) {
-                throw InvalidConfigurationException::nonPositiveLimit($name);
+                throw InvalidLimitException::belowOne($name);
             }
         }
 
         foreach (['selectTimeout' => $selectTimeout, 'closeTimeout' => $closeTimeout] as $name => $seconds) {
             if ($seconds < 0) {
-                throw InvalidConfigurationException::negativeTimeout($name);
+                throw InvalidTimeoutException::negative($name);
             }
         }
     }

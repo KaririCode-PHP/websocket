@@ -4,8 +4,22 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Core\Handshake;
 
-use KaririCode\WebSocket\Exception\HandshakeException;
+use KaririCode\WebSocket\Exception\DuplicateHeaderException;
+use KaririCode\WebSocket\Exception\HandshakeTooLargeException;
 use KaririCode\WebSocket\Exception\InvalidConfigurationException;
+use KaririCode\WebSocket\Exception\InvalidKeyException;
+use KaririCode\WebSocket\Exception\InvalidLimitException;
+use KaririCode\WebSocket\Exception\InvalidOriginException;
+use KaririCode\WebSocket\Exception\InvalidSubprotocolException;
+use KaririCode\WebSocket\Exception\MalformedHeaderException;
+use KaririCode\WebSocket\Exception\MalformedRequestLineException;
+use KaririCode\WebSocket\Exception\MethodNotGetException;
+use KaririCode\WebSocket\Exception\MissingConnectionUpgradeException;
+use KaririCode\WebSocket\Exception\MissingHostException;
+use KaririCode\WebSocket\Exception\MissingUpgradeException;
+use KaririCode\WebSocket\Exception\OriginRejectedException;
+use KaririCode\WebSocket\Exception\UnsupportedHttpVersionException;
+use KaririCode\WebSocket\Exception\UnsupportedVersionException;
 
 /**
  * The server side of the WebSocket opening handshake (RFC 6455 §4.2):
@@ -76,18 +90,18 @@ final readonly class HandshakeNegotiator
     ) {
         foreach ($allowedOrigins as $origin) {
             if (preg_match(self::ORIGIN, $origin) !== 1) {
-                throw InvalidConfigurationException::invalidOrigin($origin);
+                throw InvalidOriginException::notSchemeHostPort($origin);
             }
         }
 
         foreach ($subprotocols as $subprotocol) {
             if (preg_match(self::TOKEN, $subprotocol) !== 1) {
-                throw InvalidConfigurationException::invalidSubprotocol($subprotocol);
+                throw InvalidSubprotocolException::notAToken($subprotocol);
             }
         }
 
         if ($maxRequestSize < 1) {
-            throw InvalidConfigurationException::nonPositiveLimit('maxRequestSize');
+            throw InvalidLimitException::belowOne('maxRequestSize');
         }
     }
 
@@ -101,7 +115,7 @@ final readonly class HandshakeNegotiator
         $size = $end === false ? strlen($buffer) : $end + 4;
 
         if ($size > $this->maxRequestSize) {
-            throw HandshakeException::tooLarge();
+            throw HandshakeTooLargeException::aboveLimit();
         }
 
         return $end === false ? null : substr($buffer, 0, $size);
@@ -110,10 +124,10 @@ final readonly class HandshakeNegotiator
     public function parseRequest(string $head): HandshakeRequest
     {
         if (strlen($head) > $this->maxRequestSize) {
-            throw HandshakeException::tooLarge();
+            throw HandshakeTooLargeException::aboveLimit();
         }
 
-        $lines = explode("\r\n", str_ends_with($head, "\r\n\r\n") ? substr($head, 0, -4) : throw HandshakeException::malformedHeader());
+        $lines = explode("\r\n", str_ends_with($head, "\r\n\r\n") ? substr($head, 0, -4) : throw MalformedHeaderException::breaksGrammar());
         $target = self::target(array_shift($lines));
         $headers = [];
 
@@ -124,7 +138,7 @@ final readonly class HandshakeNegotiator
 
         foreach (self::SINGLE_VALUED as $name) {
             if (count($headers[$name] ?? []) > 1) {
-                throw HandshakeException::duplicateHeader($name);
+                throw DuplicateHeaderException::listedTwice($name);
             }
         }
 
@@ -134,25 +148,25 @@ final readonly class HandshakeNegotiator
     public function negotiate(HandshakeRequest $request): HandshakeResponse
     {
         if (($request->header('host') ?? '') === '') {
-            throw HandshakeException::missingHost();
+            throw MissingHostException::inHandshake();
         }
 
         if (!self::lists($request->header('upgrade'), 'websocket')) {
-            throw HandshakeException::missingUpgrade();
+            throw MissingUpgradeException::withoutWebSocket();
         }
 
         if (!self::lists($request->header('connection'), 'upgrade')) {
-            throw HandshakeException::missingConnectionUpgrade();
+            throw MissingConnectionUpgradeException::withoutUpgrade();
         }
 
         if ($request->header('sec-websocket-version') !== '13') {
-            throw HandshakeException::unsupportedVersion();
+            throw UnsupportedVersionException::not13();
         }
 
         $key = $request->header('sec-websocket-key') ?? '';
 
         if (preg_match(self::KEY, $key) !== 1) {
-            throw HandshakeException::invalidKey();
+            throw InvalidKeyException::not16Bytes();
         }
 
         $this->checkOrigin($request->header('origin'));
@@ -187,18 +201,18 @@ final readonly class HandshakeNegotiator
     private static function target(?string $requestLine): string
     {
         if (preg_match('/\A(\S+) (\S+) (\S+)\z/', $requestLine ?? '', $match) !== 1 || preg_match(self::TOKEN, $match[1]) !== 1) {
-            throw HandshakeException::malformedRequestLine();
+            throw MalformedRequestLineException::malformed();
         }
 
         if ($match[1] !== 'GET') {
-            throw HandshakeException::methodNotGet();
+            throw MethodNotGetException::forHandshake();
         }
 
         if ($match[3] !== 'HTTP/1.1') {
-            throw HandshakeException::unsupportedHttpVersion();
+            throw UnsupportedHttpVersionException::notHttp11();
         }
 
-        return str_starts_with($match[2], '/') && preg_match('/[\x00-\x1F\x7F]/', $match[2]) !== 1 ? $match[2] : throw HandshakeException::malformedRequestLine();
+        return str_starts_with($match[2], '/') && preg_match('/[\x00-\x1F\x7F]/', $match[2]) !== 1 ? $match[2] : throw MalformedRequestLineException::malformed();
     }
 
     /**
@@ -211,7 +225,7 @@ final readonly class HandshakeNegotiator
         $value = $colon === false ? '' : trim(substr($line, $colon + 1), " \t");
 
         if (preg_match(self::TOKEN, $name) !== 1 || preg_match(self::FIELD_VALUE, $value) !== 1) {
-            throw HandshakeException::malformedHeader();
+            throw MalformedHeaderException::breaksGrammar();
         }
 
         return [strtolower($name), $value];
@@ -241,7 +255,7 @@ final readonly class HandshakeNegotiator
             }
         }
 
-        throw HandshakeException::originRejected();
+        throw OriginRejectedException::notAllowed();
     }
 
     /** The first subprotocol the client offers that the server speaks, or null. */

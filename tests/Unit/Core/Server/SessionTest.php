@@ -123,6 +123,22 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    public function aReadOfManyFramesKeepsTheCutFrameForTheNextRead(): void
+    {
+        $handler = new RecordingHandler();
+        $session = $this->opened($handler);
+        $burst = str_repeat(Client::frame(0xA) . Client::text('m'), 500);
+        $cut = Client::text('the last one');
+
+        $session->receive($burst . substr($cut, 0, 9));
+        $session->receive(substr($cut, 9));
+
+        self::assertCount(501, $handler->messages);
+        self::assertSame('the last one', $handler->messages[500]->payload);
+        self::assertSame('', $session->pending(), 'pongs are ignored and no frame failed');
+    }
+
+    #[Test]
     public function aFrameMayArriveInPiecesAndPongsAreIgnored(): void
     {
         $handler = new RecordingHandler();

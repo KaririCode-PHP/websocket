@@ -4,33 +4,49 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Exception;
 
-use KaririCode\Exception\ValidationException;
+use KaririCode\Exception\ConfigurationException;
+
+// ── Exception: UnsupportedRequestException ───────────────────────────
+// WebSocketNormalizer given something other than a connection (code 1870).
+// ─────────────────────────────────────────────────────────────────────
 
 /**
- * WebSocketNormalizer::normalize() received an object that is not a
- * WebSocket connection; the router asks canNormalize() first, so this is
- * a wiring error.
+ * WebSocketNormalizer::normalize() received something canNormalize()
+ * refuses. The router asks canNormalize() first, so this marks a caller
+ * that skipped that step (E-076).
  *
- * Preconditions: none.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-008): a kariricode/contract Configuration failure, code WS_1870
+ * (WsCode::NotAConnection). Its private constructor fixes the code; each
+ * named constructor states one rule.
  *
- * Thread-safety: an exception belongs to the call that threw it.
+ * Preconditions: built only by its named constructors; a message states
+ * the rule and never repeats a value a client supplied (E-047).
+ *
+ * Thread-safety: an exception, created per failure.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     (new WebSocketNormalizer())->normalize(new \stdClass());  // 1870
+ *     (new WebSocketNormalizer())->normalize(new \stdClass());   // UnsupportedRequestException WS_1870
  *
- * References: kariricode/router RequestNormalizer; ADR-002.
+ * References: kariricode/router RequestNormalizer; ADR-002; KaririCode
+ * Specification 4.8.1 §8.4; ADR-003, ADR-008.
  *
- * @see https://github.com/KaririCode-PHP/router
+ * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
  *
  * @api
  */
-final class UnsupportedRequestException extends ValidationException
+final class UnsupportedRequestException extends ConfigurationException implements WebSocketException
 {
+    private function __construct(string $message)
+    {
+        parent::__construct(errorCode: WsCode::NotAConnection, message: $message);
+    }
+
     public static function notAConnection(): self
     {
-        return new self(WsCode::NotAConnection, 'WebSocketNormalizer::normalize() needs a WebSocket connection; call canNormalize() first.');
+        return new self('WebSocketNormalizer::normalize() needs a WebSocket connection; call canNormalize() first.');
     }
 }

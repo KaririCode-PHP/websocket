@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\WebSocket\Core\Frame;
 
 use KaririCode\WebSocket\Enum\CloseCode;
-use KaririCode\WebSocket\Exception\FrameException;
+use KaririCode\WebSocket\Exception\InvalidCloseCodeException;
+use KaririCode\WebSocket\Exception\InvalidClosePayloadException;
+use KaririCode\WebSocket\Exception\InvalidCloseReasonException;
 
 /**
  * The status code and reason a peer put in a Close frame (RFC 6455
@@ -49,18 +51,18 @@ final readonly class ClosePayload
         }
 
         if (strlen($payload) < 2) {
-            throw FrameException::invalidClosePayload();
+            throw InvalidClosePayloadException::malformed();
         }
 
         $code = (ord($payload[0]) << 8) | ord($payload[1]);
 
         if (!CloseCode::isValid($code)) {
-            throw FrameException::invalidCloseCode();
+            throw InvalidCloseCodeException::notSendableByPeer();
         }
 
         $reason = substr($payload, 2);
 
-        return preg_match('//u', $reason) === 1 ? new self($code, $reason) : throw FrameException::invalidCloseReason();
+        return preg_match('//u', $reason) === 1 ? new self($code, $reason) : throw InvalidCloseReasonException::notUtf8();
     }
 
     /** The code to report: the one received, or 1005 when the frame had none. */

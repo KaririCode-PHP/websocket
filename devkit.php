@@ -16,4 +16,12 @@ return [
         'infection/infection' => '0.35.5',
         'tomasvotruba/cognitive-complexity' => '1.2.0',
     ],
+    'performance' => [
+        'benchmarks' => [
+            'websocket-messages' => ['script' => 'tools/quality/lane-messages.php'],
+        ],
+        'modes' => ['opcache', 'jit'],
+        'tolerance' => 0.01,
+        'instruction_baseline' => 'tools/quality/devkit-instructions.json',
+    ],
 ];
