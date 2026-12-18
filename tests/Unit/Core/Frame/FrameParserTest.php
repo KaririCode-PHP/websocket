@@ -8,8 +8,16 @@ use KaririCode\WebSocket\Core\Frame\Frame;
 use KaririCode\WebSocket\Core\Frame\FrameParser;
 use KaririCode\WebSocket\Enum\CloseCode;
 use KaririCode\WebSocket\Enum\Opcode;
+use KaririCode\WebSocket\Exception\ControlFrameTooLargeException;
+use KaririCode\WebSocket\Exception\FragmentedControlFrameException;
 use KaririCode\WebSocket\Exception\FrameException;
+use KaririCode\WebSocket\Exception\FrameTooLargeException;
 use KaririCode\WebSocket\Exception\InvalidConfigurationException;
+use KaririCode\WebSocket\Exception\LengthOutOfRangeException;
+use KaririCode\WebSocket\Exception\NonMinimalLengthException;
+use KaririCode\WebSocket\Exception\ReservedBitsException;
+use KaririCode\WebSocket\Exception\ReservedOpcodeException;
+use KaririCode\WebSocket\Exception\UnmaskedClientFrameException;
 use KaririCode\WebSocket\Exception\WsCode;
 use KaririCode\WebSocket\Tests\Support\Client;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -19,7 +27,14 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(FrameParser::class)]
 #[CoversClass(Frame::class)]
-#[CoversClass(FrameException::class)]
+#[CoversClass(ControlFrameTooLargeException::class)]
+#[CoversClass(FragmentedControlFrameException::class)]
+#[CoversClass(FrameTooLargeException::class)]
+#[CoversClass(LengthOutOfRangeException::class)]
+#[CoversClass(NonMinimalLengthException::class)]
+#[CoversClass(ReservedBitsException::class)]
+#[CoversClass(ReservedOpcodeException::class)]
+#[CoversClass(UnmaskedClientFrameException::class)]
 final class FrameParserTest extends TestCase
 {
     // ── Complete frames ──────────────────────────────────────────────────
