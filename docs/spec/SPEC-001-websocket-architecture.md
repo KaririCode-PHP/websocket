@@ -1,7 +1,7 @@
 # SPEC-001 — kariricode/websocket Architecture
 
-**Version:** 4.0.0 · **Spec:** KaririCode V4.3.3 · **ARFA:** 1.3, level 1 · **ASVS:** 5.0, level 1
-**Date:** 2026-11-27 (first written 2026-03-03)
+**Version:** 6.0.0 · **Spec:** KaririCode 4.8.1 · **ARFA:** 1.3, level 1 · **ASVS:** 5.0, level 1
+**Date:** 2026-12-18 (first written 2026-03-03)
 
 ## 1. Scope
 
@@ -47,12 +47,52 @@ by `src/Integration`), `kariricode/router` ^5.0 (imported only by
 | `Enum\CloseCode` | backed enum | registered close codes, reasons, `isValid()` |
 | `Enum\ConnectionState` | enum | Open, Closing, Closed |
 | `Exception\WsCode` | enum, `ErrorCode` | codes 1800–1899, prefix WS (ADR-003) |
-| `Exception\FrameException` | final, Protocol | 1800–1814, with the close code |
-| `Exception\HandshakeException` | final, Protocol | 1820–1831, with the HTTP status |
-| `Exception\InvalidMessageException` | final, Validation | 1840–1845 |
-| `Exception\ConnectionException` | final, Runtime | 1850–1851 |
-| `Exception\InvalidConfigurationException` | final, Configuration | 1860–1863 |
-| `Exception\UnsupportedRequestException` | final, Validation | 1870 |
+| `Exception\WebSocketException` | interface | every failure of the package, with `$errorCode` (ADR-008) |
+| `Exception\FrameException` | interface | 1800–1814, with `$closeCode`, the 5.x name (ADR-008) |
+| `Exception\HandshakeException` | interface | 1820–1831, with `$status`, the 5.x name (ADR-008) |
+| `Exception\InvalidMessageException` | interface | 1840–1845, the 5.x name (ADR-008) |
+| `Exception\ConnectionException` | interface | 1850–1851, the 5.x name (ADR-008) |
+| `Exception\InvalidConfigurationException` | interface | 1860–1863, the 5.x name (ADR-008) |
+| `Exception\ReservedOpcodeException` | final, Protocol | 1800, with the `CloseCode` |
+| `Exception\ReservedBitsException` | final, Protocol | 1801, with the `CloseCode` |
+| `Exception\UnmaskedClientFrameException` | final, Protocol | 1802, with the `CloseCode` |
+| `Exception\ControlFrameTooLargeException` | final, Protocol | 1803, with the `CloseCode` |
+| `Exception\FragmentedControlFrameException` | final, Protocol | 1804, with the `CloseCode` |
+| `Exception\FrameTooLargeException` | final, Protocol | 1805, with the `CloseCode` |
+| `Exception\NonMinimalLengthException` | final, Protocol | 1806, with the `CloseCode` |
+| `Exception\LengthOutOfRangeException` | final, Protocol | 1807, with the `CloseCode` |
+| `Exception\MessageTooLargeException` | final, Protocol | 1808, with the `CloseCode` |
+| `Exception\UnexpectedContinuationException` | final, Protocol | 1809, with the `CloseCode` |
+| `Exception\InterleavedDataFrameException` | final, Protocol | 1810, with the `CloseCode` |
+| `Exception\InvalidUtf8Exception` | final, Protocol | 1811, with the `CloseCode` |
+| `Exception\InvalidClosePayloadException` | final, Protocol | 1812, with the `CloseCode` |
+| `Exception\InvalidCloseCodeException` | final, Protocol | 1813, with the `CloseCode` |
+| `Exception\InvalidCloseReasonException` | final, Protocol | 1814, with the `CloseCode` |
+| `Exception\HandshakeTooLargeException` | final, Protocol | 1820, with the HTTP status |
+| `Exception\MalformedRequestLineException` | final, Protocol | 1821, with the HTTP status |
+| `Exception\MethodNotGetException` | final, Protocol | 1822, with the HTTP status |
+| `Exception\UnsupportedHttpVersionException` | final, Protocol | 1823, with the HTTP status |
+| `Exception\MalformedHeaderException` | final, Protocol | 1824, with the HTTP status |
+| `Exception\MissingHostException` | final, Protocol | 1825, with the HTTP status |
+| `Exception\MissingUpgradeException` | final, Protocol | 1826, with the HTTP status |
+| `Exception\MissingConnectionUpgradeException` | final, Protocol | 1827, with the HTTP status |
+| `Exception\UnsupportedVersionException` | final, Protocol | 1828, with the HTTP status |
+| `Exception\InvalidKeyException` | final, Protocol | 1829, with the HTTP status |
+| `Exception\OriginRejectedException` | final, Protocol | 1830, with the HTTP status |
+| `Exception\DuplicateHeaderException` | final, Protocol | 1831, with the HTTP status |
+| `Exception\TextNotUtf8Exception` | final, Configuration | 1840 |
+| `Exception\CloseReasonTooLongException` | final, Configuration | 1841 |
+| `Exception\CloseReasonNotUtf8Exception` | final, Configuration | 1842 |
+| `Exception\UnsendableCloseCodeException` | final, Configuration | 1843 |
+| `Exception\ControlPayloadTooLargeException` | final, Configuration | 1844 |
+| `Exception\ControlOpcodeInMessageException` | final, Configuration | 1845 |
+| `Exception\ConnectionClosedException` | final, Runtime | 1850 |
+| `Exception\BindFailedException` | final, Runtime | 1851 |
+| `Exception\InvalidLimitException` | final, Configuration | 1860 |
+| `Exception\InvalidTimeoutException` | final, Configuration | 1861 |
+| `Exception\InvalidOriginException` | final, Configuration | 1862 |
+| `Exception\InvalidSubprotocolException` | final, Configuration | 1863 |
+| `Exception\UnsupportedRequestException` | final, Configuration | 1870 |
 
 ## 3. Opening handshake
 
@@ -71,7 +111,10 @@ supports, the first such subprotocol. Refusals are fixed responses with
 
 ## 4. Frames
 
-`FrameParser` (server: `requireMask` true) refuses, with close code 1002:
+`FrameParser` (server: `requireMask` true) reads a frame at the front of a
+buffer or at an offset into it; `Session` advances the offset frame by
+frame and cuts its input once per read, so a read of many small frames
+costs time linear in its size (ADR-009). It refuses, with close code 1002:
 non-zero RSV bits, reserved opcodes, unmasked frames, fragmented or
 oversized (> 125) control frames, non-minimal and out-of-range lengths. A
 declared length above `maxPayloadSize` fails with 1009 before the payload
@@ -102,8 +145,9 @@ reaches `onError`, then its category answers it (ADR-007): Validation,
 Protocol, NotFound, PermissionDenied, Conflict, ResourceExhausted and
 DeadlineExceeded as a text message (`Message::failure()`), the connection
 staying open; Unauthenticated with Close 1008; Runtime with Close 1013;
-any other Throwable, and an `InvalidMessageException` or
-`ConnectionException` the handler caused, with Close 1011. `onClose` runs
+Configuration failures, among them an `InvalidMessageException` the
+handler caused (ADR-008), any other Throwable, and a `ConnectionException`
+the handler caused, with Close 1011. `onClose` runs
 once per opened connection (ADR-002).
 
 ## 7. Closing

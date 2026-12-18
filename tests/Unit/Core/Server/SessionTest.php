@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Tests\Unit\Core\Server;
 
+use KaririCode\Contract\Exception\Conflict;
+use KaririCode\Contract\Exception\ContainerFailure;
+use KaririCode\Contract\Exception\DeadlineExceeded;
 use KaririCode\Contract\Exception\NotFound;
+use KaririCode\Contract\Exception\PermissionDenied;
+use KaririCode\Contract\Exception\Protocol;
 use KaririCode\Contract\Exception\ResourceExhausted;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Unauthenticated;
+use KaririCode\Contract\Exception\Validation;
+use KaririCode\Exception\Category;
 use KaririCode\WebSocket\Contract\Connection;
 use KaririCode\WebSocket\Core\Connection\ConnectionPool;
 use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
@@ -120,6 +127,22 @@ final class SessionTest extends TestCase
 
         self::assertSame('Hello', $handler->messages[0]->payload ?? null);
         self::assertSame("\x8A\x0Dare you there", $session->pending(), 'the ping got its pong');
+    }
+
+    #[Test]
+    public function aReadOfManyFramesKeepsTheCutFrameForTheNextRead(): void
+    {
+        $handler = new RecordingHandler();
+        $session = $this->opened($handler);
+        $burst = str_repeat(Client::frame(0xA) . Client::text('m'), 500);
+        $cut = Client::text('the last one');
+
+        $session->receive($burst . substr($cut, 0, 9));
+        $session->receive(substr($cut, 9));
+
+        self::assertCount(501, $handler->messages);
+        self::assertSame('the last one', $handler->messages[500]->payload);
+        self::assertSame('', $session->pending(), 'pongs are ignored and no frame failed');
     }
 
     #[Test]
@@ -335,6 +358,21 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    public function aContainerFailureFromTheHandlerClosesWith1011(): void
+    {
+        $failure = new class ('the service could not be built') extends \RuntimeException implements ContainerFailure {};
+        $handler = new RecordingHandler(onMessage: static function () use ($failure): void {
+            throw $failure;
+        });
+        $session = $this->opened($handler);
+
+        $session->receive(Client::text('query'));
+
+        self::assertSame("\x88\x10\x03\xF3Internal Error", $session->pending());
+        self::assertSame(ConnectionState::Closing, $session->connection()?->state());
+    }
+
+    #[Test]
     public function anExceptionFromOnOpenClosesWith1011(): void
     {
         $handler = new RecordingHandler(onOpen: static function (): void {
@@ -365,6 +403,37 @@ final class SessionTest extends TestCase
         self::assertSame(ConnectionState::Open, $session->connection()?->state());
         self::assertSame([$failure], $handler->errors);
         self::assertFalse($session->isDone());
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable}>
+     */
+    public static function faultsTheClientCanActOn(): iterable
+    {
+        yield 'Validation' => [new class ('invalid') extends \RuntimeException implements Validation {}];
+        yield 'Protocol' => [new class ('out of order') extends \RuntimeException implements Protocol {}];
+        yield 'PermissionDenied' => [new class ('not yours') extends \RuntimeException implements PermissionDenied {}];
+        yield 'Conflict' => [new class ('already paid') extends \RuntimeException implements Conflict {}];
+        yield 'DeadlineExceeded' => [new class ('too late') extends \RuntimeException implements DeadlineExceeded {}];
+        yield 'ResourceExhausted' => [new class ('quota used up') extends \RuntimeException implements ResourceExhausted {
+            public ?int $retryAfterSeconds { get => null; }
+        }];
+    }
+
+    #[Test]
+    #[DataProvider('faultsTheClientCanActOn')]
+    public function everyFaultTheClientCanActOnKeepsTheConnectionOpen(\Throwable $failure): void
+    {
+        $handler = new RecordingHandler(onMessage: static function () use ($failure): void {
+            throw $failure;
+        });
+        $session = $this->opened($handler);
+
+        $session->receive(Client::text('pay invoice 42'));
+
+        self::assertStringStartsWith("\x81", $session->pending(), 'a text message, no Close');
+        self::assertStringContainsString('"code":"' . Category::of($failure)->value . '"', $session->pending());
+        self::assertSame(ConnectionState::Open, $session->connection()?->state());
     }
 
     #[Test]

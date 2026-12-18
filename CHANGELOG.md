@@ -6,6 +6,64 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.0.0] — 2026-12-18
+
+Conformance with KaririCode Specification 4.8.1: each failure has its own
+final class (ADR-008), and an instruction lane keeps the work of each
+message (ADR-009). Measuring it found a read of many small frames that cost
+time quadratic in its size; the frames of one read are now parsed by
+offset. Handshakes, frames, messages, closing and routing behave as before.
+The README's "Upgrading from 5.x" maps every 5.x named constructor.
+
+### Changed
+
+- **Breaking:** one final class per code (§8.4, E-073, E-074; ADR-008):
+  forty classes, such as `ReservedOpcodeException` (1800),
+  `OriginRejectedException` (1830), `TextNotUtf8Exception` (1840) and
+  `InvalidLimitException` (1860), built by named constructors that take no
+  text from their callers. `FrameException` (with `$closeCode`),
+  `HandshakeException` (with `$status`), `InvalidMessageException`,
+  `ConnectionException` and `InvalidConfigurationException` become
+  interfaces of their codes, so a `catch` of them keeps working;
+  `WebSocketException` marks every failure and declares `$errorCode`.
+- **Breaking:** the outgoing messages and frames of the wrong form
+  (1840–1845) and `WebSocketNormalizer` given something other than a
+  connection (1870) are Configuration failures (E-076): the application's
+  code fixes them. A handler that throws one still closes its connection
+  with 1011.
+- **Breaking:** the messages of 1843 and 1851 no longer name the close code
+  and the address, which are typed data (`$requested`, `$address`); the
+  names in other messages are typed data too (`$limit`, `$timeout`,
+  `$origin`, `$subprotocol`, `$header`).
+- **Breaking:** requires kariricode/http ^6.0.1 and kariricode/router
+  ^6.0.1.
+- Tests carry `#[Test]` and no `test` prefix (§19.8). They check the answer
+  of every category a handler failure can have (ADR-007), the frame parser
+  at an offset, and a read of many frames: 13 mutants escape, against 20 in
+  5.0.0.
+- Declares KaririCode Specification 4.8.1; the toolchain is kcode 1.9.0.
+- The lock moves to kariricode/contract 2.17.1, kariricode/exception 2.2.1,
+  kariricode/http 6.0.1 and kariricode/router 6.0.1.
+
+### Added
+
+- An instruction lane (§13.4, E-078; ADR-009): `websocket-messages` gives
+  an open session 100 masked text messages, one in ten fragmented, with a
+  Ping after every 25th, and a handler answers each with JSON, in the
+  `opcache` and `jit` modes, through `composer perf-cachegrind`.
+- `FrameParser::parse()` takes an optional offset into the buffer.
+- `tests/Conformance/ExceptionShapeTest.php` and `TestNamesTest.php` keep the
+  exceptions to §8.4 and the test names to §19.8 on every run;
+  `tests/Unit/Exception/NamedConstructorsTest.php` checks the code, the
+  family, the message and the data of every named constructor.
+
+### Fixed
+
+- A read that held many small frames cost time quadratic in its size:
+  `Session` cut its input after each frame. It now advances an offset and
+  cuts once per read (§13.3; ADR-009). 1 MiB of empty Pong frames took
+  3.8 s and takes 0.43 s.
+
 ## [5.0.0] — 2026-12-17
 
 The folders of `src/` follow the project structure of the KaririCode

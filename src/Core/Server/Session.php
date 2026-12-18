@@ -19,7 +19,6 @@ use KaririCode\WebSocket\Enum\Opcode;
 use KaririCode\WebSocket\Exception\ConnectionException;
 use KaririCode\WebSocket\Exception\FrameException;
 use KaririCode\WebSocket\Exception\HandshakeException;
-use KaririCode\WebSocket\Exception\InvalidMessageException;
 
 /**
  * The protocol of one client socket, without the socket: bytes in through
@@ -67,6 +66,9 @@ use KaririCode\WebSocket\Exception\InvalidMessageException;
 final class Session
 {
     private string $input = '';
+
+    /** The bytes of $input the frame parser has used since the last receive(). */
+    private int $consumed = 0;
 
     private string $output = '';
 
@@ -202,12 +204,16 @@ final class Session
                 $this->data($connection, $frame);
             }
         }
+
+        // One cut per receive(): cutting after each frame made a burst of small frames quadratic.
+        $this->input = substr($this->input, $this->consumed);
+        $this->consumed = 0;
     }
 
     private function nextFrame(WebSocketConnection $connection): ?Frame
     {
         try {
-            $result = $this->parser->parse($this->input);
+            $result = $this->parser->parse($this->input, $this->consumed);
         } catch (FrameException $e) {
             $this->fail($connection, $e);
 
@@ -218,7 +224,7 @@ final class Session
             return null;
         }
 
-        $this->input = substr($this->input, $result[1]);
+        $this->consumed += $result[1];
 
         return $result[0];
     }
@@ -299,13 +305,14 @@ final class Session
 
     /**
      * The close code of a failure of the connection, null for an error the
-     * client can act on (Specification ADR-001, decision 5). A Message or a
-     * call on the connection that this package refused is the handler's own
-     * mistake, whatever its family says.
+     * client can act on (Specification ADR-001, decision 5). A call on a
+     * connection that is no longer open is the handler's own mistake,
+     * whatever its family says; a Message this package refused is a
+     * Configuration failure, which closes with 1011 by its family (ADR-008).
      */
     private static function closeCodeFor(\Throwable $error): ?CloseCode
     {
-        if ($error instanceof InvalidMessageException || $error instanceof ConnectionException) {
+        if ($error instanceof ConnectionException) {
             return CloseCode::InternalError;
         }
 

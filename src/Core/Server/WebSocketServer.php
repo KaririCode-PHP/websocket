@@ -8,7 +8,7 @@ use KaririCode\WebSocket\Contract\MessageHandler;
 use KaririCode\WebSocket\Core\Connection\ConnectionPool;
 use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
 use KaririCode\WebSocket\Enum\CloseCode;
-use KaririCode\WebSocket\Exception\ConnectionException;
+use KaririCode\WebSocket\Exception\BindFailedException;
 
 /**
  * A single-process WebSocket server on non-blocking sockets and
@@ -85,7 +85,7 @@ final class WebSocketServer
         $socket = Silently::run(static fn(): mixed => stream_socket_server($address, $code, $message, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, $context));
 
         if (!is_resource($socket)) {
-            throw ConnectionException::bindFailed($address);
+            throw BindFailedException::onAddress($address);
         }
 
         $this->socket = $socket;

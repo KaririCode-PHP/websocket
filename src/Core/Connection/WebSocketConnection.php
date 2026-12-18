@@ -12,7 +12,7 @@ use KaririCode\WebSocket\Core\Message\Message;
 use KaririCode\WebSocket\Enum\CloseCode;
 use KaririCode\WebSocket\Enum\ConnectionState;
 use KaririCode\WebSocket\Enum\Opcode;
-use KaririCode\WebSocket\Exception\ConnectionException;
+use KaririCode\WebSocket\Exception\ConnectionClosedException;
 
 /**
  * The server's connection object: what the handshake established, the
@@ -182,7 +182,7 @@ final class WebSocketConnection implements Connection
     private function queue(Frame $frame): void
     {
         if (!$this->state->canSend()) {
-            throw ConnectionException::notOpen();
+            throw ConnectionClosedException::cannotSend();
         }
 
         $this->outbox .= $this->writer->write($frame);

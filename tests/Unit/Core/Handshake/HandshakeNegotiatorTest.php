@@ -7,8 +7,20 @@ namespace KaririCode\WebSocket\Tests\Unit\Core\Handshake;
 use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
 use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
 use KaririCode\WebSocket\Core\Handshake\HandshakeResponse;
+use KaririCode\WebSocket\Exception\DuplicateHeaderException;
 use KaririCode\WebSocket\Exception\HandshakeException;
+use KaririCode\WebSocket\Exception\HandshakeTooLargeException;
 use KaririCode\WebSocket\Exception\InvalidConfigurationException;
+use KaririCode\WebSocket\Exception\InvalidKeyException;
+use KaririCode\WebSocket\Exception\MalformedHeaderException;
+use KaririCode\WebSocket\Exception\MalformedRequestLineException;
+use KaririCode\WebSocket\Exception\MethodNotGetException;
+use KaririCode\WebSocket\Exception\MissingConnectionUpgradeException;
+use KaririCode\WebSocket\Exception\MissingHostException;
+use KaririCode\WebSocket\Exception\MissingUpgradeException;
+use KaririCode\WebSocket\Exception\OriginRejectedException;
+use KaririCode\WebSocket\Exception\UnsupportedHttpVersionException;
+use KaririCode\WebSocket\Exception\UnsupportedVersionException;
 use KaririCode\WebSocket\Exception\WsCode;
 use KaririCode\WebSocket\Tests\Support\Client;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -19,7 +31,18 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(HandshakeNegotiator::class)]
 #[CoversClass(HandshakeRequest::class)]
 #[CoversClass(HandshakeResponse::class)]
-#[CoversClass(HandshakeException::class)]
+#[CoversClass(DuplicateHeaderException::class)]
+#[CoversClass(HandshakeTooLargeException::class)]
+#[CoversClass(InvalidKeyException::class)]
+#[CoversClass(MalformedHeaderException::class)]
+#[CoversClass(MalformedRequestLineException::class)]
+#[CoversClass(MethodNotGetException::class)]
+#[CoversClass(MissingConnectionUpgradeException::class)]
+#[CoversClass(MissingHostException::class)]
+#[CoversClass(MissingUpgradeException::class)]
+#[CoversClass(OriginRejectedException::class)]
+#[CoversClass(UnsupportedHttpVersionException::class)]
+#[CoversClass(UnsupportedVersionException::class)]
 final class HandshakeNegotiatorTest extends TestCase
 {
     // ── Accepted handshakes ──────────────────────────────────────────────

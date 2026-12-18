@@ -10,7 +10,7 @@ use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
 use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
 use KaririCode\WebSocket\Core\Message\Message;
 use KaririCode\WebSocket\Enum\ConnectionState;
-use KaririCode\WebSocket\Exception\ConnectionException;
+use KaririCode\WebSocket\Exception\ConnectionClosedException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -70,7 +70,7 @@ final class ConnectionPoolTest extends TestCase
         $failing = $this->createStub(Connection::class);
         $failing->method('id')->willReturn('failing');
         $failing->method('state')->willReturn(ConnectionState::Open);
-        $failing->method('send')->willThrowException(ConnectionException::notOpen());
+        $failing->method('send')->willThrowException(ConnectionClosedException::cannotSend());
         $healthy = self::connection('healthy');
         $pool = new ConnectionPool();
         $pool->add($failing);

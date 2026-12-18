@@ -7,6 +7,9 @@ namespace KaririCode\WebSocket\Tests\Unit\Core\Frame;
 use KaririCode\WebSocket\Core\Frame\ClosePayload;
 use KaririCode\WebSocket\Enum\CloseCode;
 use KaririCode\WebSocket\Exception\FrameException;
+use KaririCode\WebSocket\Exception\InvalidCloseCodeException;
+use KaririCode\WebSocket\Exception\InvalidClosePayloadException;
+use KaririCode\WebSocket\Exception\InvalidCloseReasonException;
 use KaririCode\WebSocket\Exception\WsCode;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -14,7 +17,9 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ClosePayload::class)]
-#[CoversClass(FrameException::class)]
+#[CoversClass(InvalidClosePayloadException::class)]
+#[CoversClass(InvalidCloseCodeException::class)]
+#[CoversClass(InvalidCloseReasonException::class)]
 final class ClosePayloadTest extends TestCase
 {
     #[Test]

@@ -9,7 +9,11 @@ use KaririCode\WebSocket\Core\Frame\Frame;
 use KaririCode\WebSocket\Core\Frame\FrameWriter;
 use KaririCode\WebSocket\Enum\CloseCode;
 use KaririCode\WebSocket\Enum\Opcode;
+use KaririCode\WebSocket\Exception\CloseReasonNotUtf8Exception;
+use KaririCode\WebSocket\Exception\CloseReasonTooLongException;
+use KaririCode\WebSocket\Exception\ControlPayloadTooLargeException;
 use KaririCode\WebSocket\Exception\InvalidMessageException;
+use KaririCode\WebSocket\Exception\UnsendableCloseCodeException;
 use KaririCode\WebSocket\Exception\WsCode;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,7 +22,10 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(Frame::class)]
 #[CoversClass(FrameWriter::class)]
-#[CoversClass(InvalidMessageException::class)]
+#[CoversClass(CloseReasonNotUtf8Exception::class)]
+#[CoversClass(CloseReasonTooLongException::class)]
+#[CoversClass(ControlPayloadTooLargeException::class)]
+#[CoversClass(UnsendableCloseCodeException::class)]
 final class FrameTest extends TestCase
 {
     // ── Construction ─────────────────────────────────────────────────────

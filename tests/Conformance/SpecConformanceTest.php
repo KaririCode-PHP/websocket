@@ -16,6 +16,7 @@ use KaririCode\Exception\ErrorCode;
 use KaririCode\Exception\ProtocolException;
 use KaririCode\Exception\RuntimeException;
 use KaririCode\Exception\ValidationException;
+use KaririCode\WebSocket\Exception\WebSocketException;
 use KaririCode\WebSocket\Exception\WsCode;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
@@ -80,7 +81,7 @@ final class SpecConformanceTest extends TestCase
         }
 
         self::assertSame([], $found);
-        self::assertCount(30, self::types(), 'src/ holds the 30 types of SPEC-001 §2');
+        self::assertCount(70, self::types(), 'src/ holds the 70 types of SPEC-001 §2');
     }
 
     #[Test]
@@ -148,8 +149,8 @@ final class SpecConformanceTest extends TestCase
 
         foreach (self::types() as $type) {
             foreach ($type->getProperties() as $property) {
-                if ($property->getDeclaringClass()->getName() !== $type->getName()) {
-                    continue;
+                if ($property->getDeclaringClass()->getName() !== $type->getName() || $type->isInterface()) {
+                    continue; // an interface property binds its implementations, which protect it
                 }
 
                 if ($property->isStatic()) {
@@ -209,21 +210,28 @@ final class SpecConformanceTest extends TestCase
                 continue;
             }
 
+            if ($type->isInterface()) {
+                self::assertTrue($type->getName() === WebSocketException::class || $type->isSubclassOf(WebSocketException::class), $type->getName() . ': extends WebSocketException');
+
+                continue;
+            }
+
             ++$exceptions;
+            self::assertTrue($type->implementsInterface(WebSocketException::class), $type->getName() . ': a WebSocketException');
             $parent = $type->getParentClass() === false ? null : $type->getParentClass()->getName();
             self::assertTrue($type->implementsInterface(ExceptionInterface::class), $type->getName());
             self::assertCount(1, array_intersect(self::FAMILIES, $type->getInterfaceNames()), $type->getName() . ': one family');
             self::assertContains($parent, self::FAMILY_BASES, $type->getName() . ': extends a kariricode/exception base');
         }
 
-        self::assertSame(6, $exceptions);
+        self::assertSame(40, $exceptions, 'one final class per WsCode case (ADR-008)');
     }
 
     #[Test]
     public function concreteExceptionsAreBuiltByNamedConstructorsThatUseWsCode(): void
     {
         foreach (self::types() as $type) {
-            if (!$type->isSubclassOf(\Throwable::class)) {
+            if (!$type->isSubclassOf(\Throwable::class) || $type->isInterface()) {
                 continue;
             }
 
@@ -242,7 +250,7 @@ final class SpecConformanceTest extends TestCase
             }
 
             self::assertGreaterThan(0, $factories, $type->getName());
-            self::assertSame(0, preg_match('/new self\(\s*+(?!(?:(?:error)?[cC]ode:\s*+)?WsCode::)/', $source), $type->getName() . ': every code is a WsCode case');
+            self::assertSame(1, preg_match('/parent::__construct\(errorCode: WsCode::\w++\b/', $source), $type->getName() . ': its private constructor fixes one WsCode case');
             self::assertFalse(self::interpolates($source), $type->getName() . ': no interpolated values; identifiers go through quote() (E-047)');
         }
     }
@@ -308,7 +316,7 @@ final class SpecConformanceTest extends TestCase
     public function adrsFollowTheCanonicalSections(): void
     {
         $adrs = glob(self::ROOT . '/docs/adr/ADR-[0-9][0-9][0-9]-*.md') ?: [];
-        self::assertCount(7, $adrs);
+        self::assertCount(9, $adrs);
 
         foreach ($adrs as $adr) {
             preg_match_all('/^## (.+)$/m', (string) file_get_contents($adr), $sections);
@@ -370,16 +378,16 @@ final class SpecConformanceTest extends TestCase
             [
                 'php' => '^8.4',
                 'kariricode/exception' => '^2.1',
-                'kariricode/http' => '^5.0',
-                'kariricode/router' => '^5.0',
+                'kariricode/http' => '^6.0.1',
+                'kariricode/router' => '^6.0.1',
             ],
             $composer['require'],
-            'Spec V4.3.3 §31: coupling through the integrator packages; 2.1 is the first exception release with Failure (ADR-007)',
+            'Specification 4.8.1 §31: coupling through the integrator packages; 2.1 is the first exception release with Failure (ADR-007); http and router 6.0.1 are the releases of Specification 4.8.1',
         );
         self::assertArrayNotHasKey('require-dev', $composer, 'the toolchain comes from devkit.php (ADR-006)');
         self::assertSame(['version' => '1.3', 'level' => 1], $composer['extra']['kariricode']['arfa'], '§29.3 G4');
         self::assertSame(['version' => '5.0', 'level' => 1], $composer['extra']['kariricode']['asvs'], '§29.3 G4');
-        self::assertSame('4.6.0', $composer['extra']['kariricode']['spec'], 'E-044');
+        self::assertSame('4.8.1', $composer['extra']['kariricode']['spec'], 'E-044');
         self::assertSame('WS 1800–1899', $composer['extra']['kariricode']['error-code-range']);
     }
 

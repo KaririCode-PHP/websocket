@@ -6,9 +6,14 @@ namespace KaririCode\WebSocket\Core\Frame;
 
 use KaririCode\WebSocket\Core\Message\Message;
 use KaririCode\WebSocket\Enum\Opcode;
-use KaririCode\WebSocket\Exception\FrameException;
+use KaririCode\WebSocket\Exception\ControlOpcodeInMessageException;
+use KaririCode\WebSocket\Exception\InterleavedDataFrameException;
 use KaririCode\WebSocket\Exception\InvalidConfigurationException;
+use KaririCode\WebSocket\Exception\InvalidLimitException;
 use KaririCode\WebSocket\Exception\InvalidMessageException;
+use KaririCode\WebSocket\Exception\InvalidUtf8Exception;
+use KaririCode\WebSocket\Exception\MessageTooLargeException;
+use KaririCode\WebSocket\Exception\UnexpectedContinuationException;
 
 /**
  * Joins the data frames of one connection into messages (RFC 6455 §5.4):
@@ -55,26 +60,26 @@ final class MessageAssembler
         public readonly int $maxMessageSize = 10_485_760,
     ) {
         if ($maxMessageSize < 1) {
-            throw InvalidConfigurationException::nonPositiveLimit('maxMessageSize');
+            throw InvalidLimitException::belowOne('maxMessageSize');
         }
     }
 
     public function feed(Frame $frame): ?Message
     {
         if ($frame->opcode->isControl()) {
-            throw InvalidMessageException::controlOpcodeInMessage();
+            throw ControlOpcodeInMessageException::forAssembler();
         }
 
         $continuation = $frame->opcode === Opcode::Continuation;
 
         if ($continuation === ($this->opcode === null)) {
-            throw $continuation ? FrameException::unexpectedContinuation() : FrameException::interleavedDataFrame();
+            throw $continuation ? UnexpectedContinuationException::withoutMessage() : InterleavedDataFrameException::beforeMessageEnded();
         }
 
         if (strlen($this->buffer) + $frame->length() > $this->maxMessageSize) {
             $this->reset();
 
-            throw FrameException::messageTooLarge();
+            throw MessageTooLargeException::aboveLimit();
         }
 
         $opcode = $this->opcode ?? $frame->opcode;
@@ -107,7 +112,7 @@ final class MessageAssembler
         try {
             return Message::text($payload);
         } catch (InvalidMessageException) {
-            throw FrameException::invalidUtf8();
+            throw InvalidUtf8Exception::inTextMessage();
         }
     }
 }

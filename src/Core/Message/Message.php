@@ -7,6 +7,7 @@ namespace KaririCode\WebSocket\Core\Message;
 use KaririCode\Exception\Failure;
 use KaririCode\WebSocket\Enum\Opcode;
 use KaririCode\WebSocket\Exception\InvalidMessageException;
+use KaririCode\WebSocket\Exception\TextNotUtf8Exception;
 
 /**
  * A whole WebSocket message, received or to send: text, which RFC 6455
@@ -48,7 +49,7 @@ final readonly class Message
 
     public static function text(string $payload): self
     {
-        return preg_match('//u', $payload) === 1 ? new self(Opcode::Text, $payload) : throw InvalidMessageException::textNotUtf8();
+        return preg_match('//u', $payload) === 1 ? new self(Opcode::Text, $payload) : throw TextNotUtf8Exception::forMessage();
     }
 
     public static function binary(string $payload): self
