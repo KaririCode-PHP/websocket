@@ -280,9 +280,15 @@ kariricode/router 6.0.1.
 
 ## Development
 
+Use the [admitted DevKit 1.14.0 release](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.14.0),
+verifying its signed tag, provenance, SHA-256 and attestation before installation.
+It embeds Specification 4.10.1 and its first-party E-099 cognitive rule,
+with the same method ceiling. The historical component declaration remains
+unchanged pending independent admission.
+
 ```bash
 composer install
-kcode init          # KaririCode Devkit 1.9.0: installs the pinned toolchain into .kcode/
+kcode init          # KaririCode DevKit 1.14.0: installs the pinned toolchain into .kcode/
 composer check      # style, PHPStan (max), Psalm (1), complexity, tests, mutation
 composer security   # composer audit (runtime and toolchain), secret scan
 composer perf-cachegrind   # the websocket-messages lane against its baseline (Valgrind; ADR-009)
