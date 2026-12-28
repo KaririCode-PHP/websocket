@@ -136,6 +136,24 @@ final class WebSocketServerTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
+    public function aClientThatStopsReadingBeforeTheCloseIsDroppedAfterTheCloseTimeout(): void
+    {
+        $handler = new RecordingHandler(onMessage: static function (Connection $connection): void {
+            $connection->send(Message::binary(str_repeat('x', 12_000_000)));
+            $connection->close(CloseCode::PolicyViolation, 'bye');
+        });
+        $server = $this->server($handler, options: new ServerOptions(selectTimeout: 0.01, closeTimeout: 0.3));
+        $client = $this->opened($server);
+
+        fwrite($client, Client::text('x'));   // and then reads nothing
+        $this->tickUntil($server, static fn(): bool => $handler->closes !== []);
+
+        self::assertSame([[1006, '']], $handler->closes);
+        self::assertCount(0, $server->connections());
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function aFaultWhoseTextCannotBeReadEndsOnlyItsOwnConnection(): void
     {
         $handler = new RecordingHandler(onMessage: static function (Connection $connection, Message $message): void {

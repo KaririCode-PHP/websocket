@@ -176,8 +176,8 @@ client (writers only when output is pending), for at most `selectTimeout`;
 accept with a zero timeout; read up to `readChunk` bytes per readable
 client; write as much pending output as each writable socket takes; then
 drop sessions that are over (output written), that exceed
-`maxBufferedOutput`, or whose Close went unanswered for `closeTimeout`. An
-interrupted `select` is an empty round. `start()` loops until `stop()`;
+`maxBufferedOutput`, or that are closing while the client neither answers the
+Close nor takes any output for `closeTimeout`. An interrupted `select` is an empty round. `start()` loops until `stop()`;
 `tick()` without a listening socket ends the loop (ADR-004).
 
 ## 9. Limits and options
@@ -189,7 +189,7 @@ interrupted `select` is an empty round. `start()` loops until `stop()`;
 | `ServerOptions::$maxMessageSize` | 10 MiB | one message, all fragments |
 | `ServerOptions::$maxBufferedOutput` | 16 MiB | unsent output per client |
 | `ServerOptions::$selectTimeout` | 0.2 s | longest wait of one round |
-| `ServerOptions::$closeTimeout` | 5 s | wait for the client's Close |
+| `ServerOptions::$closeTimeout` | 5 s | wait for a closing client that neither answers the Close nor reads |
 | `ServerOptions::$readChunk` | 64 KiB | bytes read per client per round |
 
 Sizes must be at least 1 (1860) and timeouts zero or more (1861).

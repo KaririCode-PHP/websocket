@@ -12,8 +12,9 @@ use KaririCode\WebSocket\Exception\InvalidTimeoutException;
  * The limits and timeouts of a WebSocketServer: the largest frame and
  * message a client may send, how much unsent output a connection may hold
  * before it is dropped (a client that stops reading), how long one loop
- * round waits for sockets, how long the server waits for the client's
- * Close after sending its own, and how many bytes it reads at a time.
+ * round waits for sockets, how long the server waits for a client that is
+ * closing and neither answers the Close nor reads, and how many bytes it
+ * reads at a time.
  *
  * ARFA 1.3: P1 (immutable). Spec V4.3.3: final readonly Value Object,
  * validated on construction.

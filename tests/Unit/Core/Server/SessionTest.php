@@ -258,6 +258,90 @@ final class SessionTest extends TestCase
         self::assertSame([[1006, '']], $handler->closes);
     }
 
+    /**
+     * @return iterable<string, array{RecordingHandler, string, list<array{int, string}>}> the handler, what the client sends, and what onClose hears
+     */
+    public static function endsWithUnsentOutput(): iterable
+    {
+        $close = static function (Connection $connection): void {
+            $connection->close(CloseCode::NormalClosure);
+        };
+        $refuse = static function (): void {
+            throw new class ('members only') extends \RuntimeException implements PermissionDenied {};
+        };
+
+        yield 'close() by the application' => [new RecordingHandler(onMessage: $close), Client::handshake() . Client::text('bye'), [[1006, '']]];
+        yield 'a failed onOpen' => [new RecordingHandler(onOpen: $refuse), Client::handshake(), [[1006, '']]];
+        yield 'the client\'s own Close' => [new RecordingHandler(), Client::handshake() . Client::close(1000), [[1000, '']]];
+        yield 'a protocol error' => [new RecordingHandler(), Client::handshake() . Client::frame(0x3), [[1002, 'Protocol Error']]];
+        yield 'a refused handshake' => [new RecordingHandler(), "BREW /pot HTTP/1.1\r\n\r\n", []];
+    }
+
+    /**
+     * @param list<array{int, string}> $closes
+     */
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('endsWithUnsentOutput')]
+    public function aClientThatTakesNoOutputIsDroppedAfterTheTimeout(RecordingHandler $handler, string $bytes, array $closes): void
+    {
+        $session = $this->session($handler);
+        $session->receive($bytes);
+
+        $session->tick(10.0, 5.0);
+        $session->written(0);
+        $session->tick(14.9, 5.0);
+        self::assertFalse($session->isDone(), 'the output may still be written');
+        self::assertNotSame('', $session->pending());
+
+        $session->tick(15.0, 5.0);
+        self::assertTrue($session->isDone());
+        self::assertSame('', $session->pending(), 'the unsent output is given up');
+        $session->end();
+        self::assertSame($closes, $handler->closes);
+    }
+
+    #[Test]
+    public function aSlowClientThatStillTakesOutputIsNotDropped(): void
+    {
+        $handler = new RecordingHandler(onMessage: static function (Connection $connection): void {
+            $connection->send(Message::binary(str_repeat('x', 100)));
+            $connection->close(CloseCode::NormalClosure);
+        });
+        $session = $this->opened($handler);
+        $session->receive(Client::text('report'));
+
+        foreach ([10.0, 14.0, 18.0, 22.0] as $now) {
+            $session->tick($now, 5.0);
+            self::assertFalse($session->isDone());
+            self::assertNotSame('', $session->pending());
+            $session->written(20);
+        }
+
+        self::assertSame(102 + 4 - 80, strlen($session->pending()), 'the rest of the frame and the Close');
+        $session->written(26);
+        $session->tick(26.0, 5.0);
+        self::assertFalse($session->isDone(), 'the wait for the client\'s Close starts when the server\'s own is written');
+        $session->tick(31.0, 5.0);
+        self::assertTrue($session->isDone());
+    }
+
+    #[Test]
+    public function aTimeoutOfZeroStillGivesTheOutputOneRound(): void
+    {
+        $session = $this->opened(new RecordingHandler(onMessage: static function (Connection $connection): void {
+            $connection->close(CloseCode::NormalClosure);
+        }));
+        $session->receive(Client::text('bye'));
+
+        $session->tick(10.0, 0.0);
+        self::assertSame("\x88\x02\x03\xE8", $session->pending());
+        self::assertFalse($session->isDone());
+
+        $session->tick(10.0, 0.0);
+        self::assertTrue($session->isDone(), 'the socket took nothing');
+    }
+
     #[Test]
     public function aTickOnAnOpenOrFinishedSessionChangesNothing(): void
     {

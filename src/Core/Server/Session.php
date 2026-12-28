@@ -113,7 +113,8 @@ final class Session
 
     private bool $reported = false;
 
-    private ?float $closingSince = null;
+    /** When tick() first saw the current wait for a client that is closing: for its Close, or for it to take the output. */
+    private ?float $waitingSince = null;
 
     private readonly FrameParser $parser;
 
@@ -160,6 +161,10 @@ final class Session
     public function written(int $bytes): void
     {
         $this->output = substr($this->output, $bytes);
+
+        if ($bytes > 0) {
+            $this->waitingSince = null;   // the client still reads: tick() starts a new wait
+        }
     }
 
     /** True when the socket should close now: the session is over and its output is written. */
@@ -168,15 +173,30 @@ final class Session
         return $this->finished && $this->pending() === '';
     }
 
-    /** Gives up on a client that does not answer the server's Close within $timeout seconds. */
+    /**
+     * Gives up on a client that is closing and, for $timeout seconds,
+     * neither answers the server's Close nor takes any output. The output
+     * always gets one round to be written, so a timeout of zero loses none
+     * that the socket would take.
+     */
     public function tick(float $now, float $timeout): void
     {
-        if ($this->finished || $this->connection?->state() !== ConnectionState::Closing) {
+        if (!$this->finished && $this->connection?->state() !== ConnectionState::Closing) {
             return;
         }
 
-        $this->closingSince ??= $now;
-        $this->finished = $now - $this->closingSince >= $timeout;
+        $offered = $this->waitingSince !== null;
+        $this->waitingSince ??= $now;
+
+        if ($now - $this->waitingSince < $timeout) {
+            return;
+        }
+
+        $this->finished = true;
+
+        if ($offered) {
+            $this->discardOutput();
+        }
     }
 
     /** Queues a Close with $code for an open connection and ends the session (server shutdown). */
@@ -191,9 +211,15 @@ final class Session
     public function end(): void
     {
         $this->finished = true;
-        $this->output = '';
+        $this->discardOutput();
         $this->connection?->markClosed();
         $this->report(CloseCode::AbnormalClosure->value, '');
+    }
+
+    private function discardOutput(): void
+    {
+        $this->connection?->takeOutput();
+        $this->output = '';
     }
 
     private function handshake(): void

@@ -17,8 +17,8 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  * bytes it reads to their sessions, writes as much pending output as each
  * socket takes (the rest waits for the next round, so a partial write
  * never loses a frame), and closes the sockets whose sessions are over, a
- * client that holds more unsent output than the limit, and a client that
- * does not answer the server's Close in time. start() binds and loops
+ * client that holds more unsent output than the limit, and a client that is
+ * closing and neither answers the server's Close nor reads in time. start() binds and loops
  * until stop(); listen() and tick() let a caller drive the loop itself.
  *
  * ARFA 1.3: P2 (sockets ↔ sessions). Spec V4.3.3: final; the socket state

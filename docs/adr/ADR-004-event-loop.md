@@ -74,3 +74,19 @@ exception from `onMessage` escape the loop and stop the server.
 - PHP manual, `stream_select()`, `stream_socket_server()`,
   `pcntl_async_signals()`.
 - https://www.php.net/manual/en/function.stream-select.php
+
+## Amendment (6.1.0, 2026-12-28)
+
+`closeTimeout` covers every connection that is closing, whoever closed it,
+and a refused handshake. Until 6.0 it ended only the wait for the client's
+Close: a session with unsent output stayed until the socket took all of it,
+so a client that stopped reading before the Close kept its place, with up to
+`maxBufferedOutput` in memory.
+
+- The wait starts again each time the socket takes some output. A client that
+  neither answers nor reads for `closeTimeout` is disconnected and its unsent
+  output is dropped.
+- Rejected: a fixed limit from the Close on. It would cut a large message for
+  a slow client that is still reading it. Such a client can hold the
+  connection longer, but no new output is queued after a Close, so what it
+  holds only shrinks.

@@ -275,7 +275,7 @@ try {
 | `ServerOptions::$maxPayloadSize` | 1 MiB | one frame (1009, checked from its header) |
 | `ServerOptions::$maxMessageSize` | 10 MiB | one message, all fragments (1009) |
 | `ServerOptions::$maxBufferedOutput` | 16 MiB | unsent output per client (disconnected above it) |
-| `ServerOptions::$closeTimeout` | 5 s | wait for the client's Close |
+| `ServerOptions::$closeTimeout` | 5 s | wait for a closing client that neither answers the Close nor reads |
 | `ServerOptions::$selectTimeout` | 0.2 s | longest wait of one round |
 | `ServerOptions::$readChunk` | 64 KiB | bytes read per client per round |
 
@@ -296,9 +296,10 @@ try {
   the pong. A client that never finishes its handshake, or that disappears
   without closing the TCP connection, keeps its place until a write to it
   fails or a proxy ends the connection.
-  `closeTimeout` counts only while the server waits for the client's Close:
-  after a protocol error, a client that stops reading keeps its place the
-  same way.
+  `closeTimeout` covers only a connection that is closing: it ends when the
+  client neither answers the Close nor takes any output for that long, and
+  the unsent output is lost. A client that still reads, however slowly,
+  keeps its place until the output is written.
 - **Parameter names of `onClose`.** The server passes its arguments by name,
   so a handler keeps the names `$connection`, `$code` and `$reason`. With
   other names the call fails, and `onError` receives the PHP error instead.

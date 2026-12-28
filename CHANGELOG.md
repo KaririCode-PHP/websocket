@@ -16,6 +16,10 @@ follows [Semantic Versioning](https://semver.org/).
 - An exception whose own `clientMessage()` throws no longer stops the server
   for every client: `onError` hears the second error, and only that connection
   closes, with 1011.
+- `closeTimeout` also disconnects a client that stops reading before the
+  connection has closed; it used to keep its place and its unsent output
+  until TCP failed. A client that still reads is not cut off (ADR-004,
+  amended).
 
 ### Changed
 
