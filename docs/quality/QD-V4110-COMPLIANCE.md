@@ -1,10 +1,10 @@
 # QD-V4110-COMPLIANCE: kariricode/websocket
 
 Quality record of version 6.1.0 against KaririCode Specification 4.11.0 (§29.4).
-The gates ran on 2026-12-28 on revision [`b75353745`](https://github.com/KaririCode-PHP/websocket/commit/b75353745d64d10c75ea6590f114af64da185ab3),
+The gates ran on 2026-12-28 on revision [`c6781687c`](https://github.com/KaririCode-PHP/websocket/commit/c6781687c6d858604f76603b59ce86aee4e330f7),
 with PHP 8.4.29, the official KaririCode DevKit 1.15.0 (`kcode.phar`, SHA-256
 `27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a`) and the tools locked in `devkit.lock`.
-The commits after it add these results and corrections of documents, and change nothing else.
+The next commit adds these results and changes nothing else.
 
 - **Status: PASS** (G1, G4 and G5)
 
@@ -33,23 +33,20 @@ in this file: the GitHub release carries its evidence.
 
 ## Reproduction
 
-[CI run 52397901335](https://github.com/KaririCode-PHP/websocket/actions/runs/52397901335) ran every check above except coverage and the instruction counts,
+[CI run 52401145460](https://github.com/KaririCode-PHP/websocket/actions/runs/52401145460) ran every check above except coverage and the instruction counts,
 which CI does not repeat. Coverage ran on the same revision in a container without network, with PCOV for lines and Xdebug for branches, PHP 8.4.27: `kcode test --coverage`, and PHPUnit with `--path-coverage`.
 The instruction counts ran in a container without network, with Valgrind 3.24.0 and PHP 8.4.28, the build of the baseline.
 
 ## Not automated
 
 An independent reviewer decided these gates on 2026-12-28, on revision
-`a778c08beef96fbf9cad145e83aa3b49020b8433`. The reviewer is an AI agent (Claude) that wrote
+`c6781687c6d858604f76603b59ce86aee4e330f7`. The reviewer is an AI agent (Claude) that wrote
 none of the changes. Another such agent had reviewed the library in depth before.
 
 | Gate | Decision | What it rests on |
 |---|---|---|
 | G2, the content: C1–C5 of §17.1, the README rules of §17.2, and whether each document serves its kind (§17.6) | Accepted | Two earlier reviews read the README, SECURITY.md, the changelog, ADR-004, ADR-007 and SPEC-001 against the code and measured the numbers they give; their corrections are in place. This review read every change since then, the whole README, SECURITY.md and the whole 6.1.0 section of the changelog: the version, the supported versions and the required kariricode/exception ^3.0 agree. It had the upgrade notes and the changelog name the new requirement and the versions of kariricode/http and kariricode/router that come with it, and the date of SPEC-001 corrected. |
-| G3: a manual review for P0 issues | Accepted, no P0 | Earlier reviews tried broken frames and handshakes, slow and silent clients and failing handlers, and found no critical defect; the errors they found are corrected, each with a test. No file under src/ has changed since then. This review found no use of the exception classes that Exception 3.0 replaced, ran the fail-closed tests and the 85 exception tests with Exception 3.0.1, Http 6.3.0 and Router 6.0.3, and threw an exception of each of the 11 families from onOpen and from onMessage over a real socket: each answer and close code is the one in the README. |
+| G3: a manual review for P0 issues | Accepted, no P0 | Earlier reviews tried broken frames and handshakes, slow and silent clients and failing handlers, and found no critical defect; the errors they found are corrected, each with a test. Since then no code under src/ has changed: in the comments of ten files the examples now build the key of the handshake, which was a literal, from its text. This review found no use of the exception classes that Exception 3.0 replaced, ran the fail-closed tests and the 85 exception tests with Exception 3.0.1, Http 6.3.0 and Router 6.0.3, and threw an exception of each of the 11 families from onOpen and from onMessage over a real socket: each answer and close code is the one in the README. On this revision it ran the complete test suite (407 tests) and the examples of the README and of the comments: all passed. |
 | G4: the declared levels have evidence | Accepted | Earlier reviews checked the rows of the ASVS 5.0 level 1 map that claim most against the code and the tests they name, and had two of them corrected; neither the map nor the code has changed since. This review ran the 31 conformance tests, which check the ARFA 1.3 level 1 rules and the declarations in composer.json: all passed. |
 
-The decision covers the commits after that revision as well: they add 5 corrections of documents in the reviewer's own words and this record,
-and change nothing else.
-
-This review did not run the complete test suite, static analysis, mutation testing or the instruction benchmark. All measurements of slow clients were made over a loopback connection, and TLS in a loop of the application was not tried. The server has no time limit for the opening handshake or for a silent client and no limit for the number of clients, as the README says: a proxy or the application sets them. The size limits hold for each client, so choose them together with memory_limit. A handler keeps the parameter names of onClose().
+This review did not run static analysis, mutation testing or the instruction benchmark. All measurements of slow clients were made over a loopback connection, and TLS in a loop of the application was not tried. The server has no time limit for the opening handshake or for a silent client and no limit for the number of clients, as the README says: a proxy or the application sets them. The size limits hold for each client, so choose them together with memory_limit. A handler keeps the parameter names of onClose().
