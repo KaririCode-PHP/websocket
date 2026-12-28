@@ -25,7 +25,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 - `stop()` called from `onClose` closes every client once. It used to end in
   a `TypeError` when the server was dropping a client or already stopping.
-- A large output for a slow client no longer delays the others: each partial
+- A large output for a slow client delays the others far less: each partial
   write used to copy everything that was left. One round now writes at most
   256 KiB to one client (ADR-004, amended).
 
@@ -36,9 +36,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive
-  complexity rule (Specification 4.10.1, E-099), retaining the method ceiling
-  of 15 and all remaining locked tools and existing quality controls.
+- The checks of this repository run on KaririCode DevKit 1.14.0, which also
+  limits the cognitive complexity of a method to 15. Applications are not
+  affected.
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation.
 - The tests that expect a refusal are grouped as `fail-closed`, and
@@ -50,6 +50,11 @@ follows [Semantic Versioning](https://semver.org/).
   passes them by name.
 - The README opens with what the library is for, its use cases and its
   feature families (Specification 4.11.0 §17.2, E-101).
+- Every public type has an example that runs.
+- The README and `SECURITY.md` state a limit that already existed: memory is
+  bounded for each client only, not for all clients together. They also say
+  how to send field errors: a thrown exception does not carry them.
+- `SECURITY.md` describes the supply chain of the package.
 
 ## [6.0.1] — 2026-12-20
 

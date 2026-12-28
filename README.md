@@ -56,7 +56,7 @@ the protocol.
 | push an event to every client, or to one room | the connection pool's broadcast with a filter | [Connections](#connections) |
 | serve several channels on one port, such as `/chat/{room}` | the kariricode/router bridge | [Routing](#routing) |
 | keep other sites from using your visitors' cookies | the list of allowed origins | [Usage](#usage) |
-| send field errors to the client and keep the connection open | exceptions of the kariricode/exception families, thrown in `onMessage` | [Connections](#connections) |
+| tell the client what was wrong and keep the connection open | exceptions of the kariricode/exception families, thrown in `onMessage`; for field errors, `Message::failure()` with a validation result | [Connections](#connections) |
 | run the protocol in an event loop you already have | a session without a socket | [Features](#features) |
 
 What stays in your application: identifying the user (from a cookie or a
@@ -239,9 +239,13 @@ error too, and only this connection ends, with Close 1011.
 
 The message is `Message::failure()`, JSON in the shape
 `{"error":{"code":"NOT_FOUND","message":"The invoice does not exist.","reason":"INV_7210"}}`;
-`errors` (field errors) and `retryAfterSeconds` appear when the failure has
-them, and a fault of the server never shows its own text. A subprotocol
-with its own error messages catches its exceptions inside `onMessage`.
+`retryAfterSeconds` appears when the failure has it, and a fault of the server
+never shows its own text. A thrown exception carries no field errors: to send
+them in `errors`, call
+`$connection->send(Message::failure(Failure::invalid($result)))` with the
+`ValidationResult`; `Failure` is `KaririCode\Exception\Failure`. A
+subprotocol with its own error messages catches its exceptions inside
+`onMessage`.
 
 ## Routing
 
@@ -287,6 +291,12 @@ try {
 - **Number of clients.** `stream_select()` handles descriptors below
   `FD_SETSIZE` (1024 on common Linux builds). Nothing in the package limits
   how many clients connect, or how fast: a proxy or the application does.
+- **Memory.** The size limits above hold for each client, and there is no
+  limit for all clients together. PHP ends the process, and every connection
+  with it, when `memory_limit` is reached. Choose `maxMessageSize`,
+  `maxBufferedOutput`, the number of clients and `memory_limit` together:
+  with the defaults and a `memory_limit` of 128M, 13 clients that each send
+  most of a 10 MiB message are enough to reach it.
 - **No TLS in the server.** `wss://` terminates in a reverse proxy, or in a
   loop of your own built on `Integration\TlsContext`, which turns
   kariricode/http's `TlsConfiguration` into a stream context
@@ -399,8 +409,13 @@ Every exception from `onOpen` now ends the connection. In 6.0, one that is
 answered with a message, such as a `NotFound` or a `PermissionDenied`, left
 it open; now Close 1008 (Policy Violation) follows the message. To keep such
 a client, catch the exception inside `onOpen` and send the answer yourself:
-`$connection->send(Message::failure(Failure::of($e)))`. Exceptions from
-`onMessage` are answered as before.
+`$connection->send(Message::failure(Failure::of($e)))`, where `Failure` is
+`KaririCode\Exception\Failure`. Exceptions from `onMessage` are answered as
+before.
+
+`closeTimeout` now also ends a closing connection whose client has stopped
+reading: after 5 s without taking any output, it is disconnected and loses
+the rest. Raise `closeTimeout` when your clients pause for longer than that.
 
 ### From 5.x
 

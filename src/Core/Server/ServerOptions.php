@@ -14,7 +14,8 @@ use KaririCode\WebSocket\Exception\InvalidTimeoutException;
  * before it is dropped (a client that stops reading), how long one loop
  * round waits for sockets, how long the server waits for a client that is
  * closing and neither answers the Close nor reads, and how many bytes it
- * reads at a time.
+ * reads at a time. The sizes hold for each client: PHP's memory_limit has
+ * to cover the sum over all clients.
  *
  * ARFA 1.3: P1 (immutable). Spec V4.3.3: final readonly Value Object,
  * validated on construction.
