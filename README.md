@@ -426,6 +426,13 @@ or read very slowly ([Limits](#limits)). A value of zero or a fraction of a
 second, which in 6.0 only skipped the wait for the client's Close, now cuts a
 large output even for a fast client: give it a few seconds.
 
+`kariricode/exception` ^3.0 is required, and Composer installs kariricode/http
+6.3 and kariricode/router 6.0.3 or later with it. Update them together:
+`composer update kariricode/websocket --with-all-dependencies`. Code that uses
+`InvalidCodeBlockException`, `InvalidErrorCodeTableException` or
+`InvalidFailureException` of kariricode/exception may have to change
+([upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30)).
+
 ### From 5.x
 
 6.0.0 gives each failure its own final class (ADR-008). The codes keep
@@ -473,7 +480,7 @@ version and SHA-256.
 composer install
 kcode init          # installs the pinned toolchain into .kcode/
 composer check      # style, PHPStan (max), Psalm (1), complexity, tests, mutation
-composer security   # composer audit (runtime and toolchain), secret scan
+composer security   # composer audit (runtime and toolchain), secret scan, fail-closed tests
 composer perf-cachegrind   # the websocket-messages lane against its baseline (Valgrind; ADR-009)
 ```
 

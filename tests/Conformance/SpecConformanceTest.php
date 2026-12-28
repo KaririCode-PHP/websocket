@@ -394,7 +394,7 @@ final class SpecConformanceTest extends TestCase
                 'kariricode/router' => '^6.0.1',
             ],
             $composer['require'],
-            'Specification 4.8.1 §31: coupling through the integrator packages; 2.1 is the first exception release with Failure (ADR-007); http and router 6.0.1 are the releases of Specification 4.8.1',
+            'Specification 4.11.0 §31: coupling through the integrator packages; 3.x is the supported line of kariricode/exception, and http 6.3.0 and router 6.0.3 are the first releases that accept it',
         );
         self::assertArrayNotHasKey('require-dev', $composer, 'the toolchain comes from devkit.php (ADR-006)');
         self::assertSame(['version' => '1.3', 'level' => 1], $composer['extra']['kariricode']['arfa'], '§29.3 G4');

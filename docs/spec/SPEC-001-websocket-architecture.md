@@ -1,7 +1,7 @@
 # SPEC-001 — kariricode/websocket Architecture
 
 **Version:** 6.1.0 · **Spec:** KaririCode 4.11.0 · **ARFA:** 1.3, level 1 · **ASVS:** 5.0, level 1
-**Date:** 2026-12-18 (first written 2026-03-03)
+**Date:** 2026-12-28 (first written 2026-03-03)
 
 ## 1. Scope
 

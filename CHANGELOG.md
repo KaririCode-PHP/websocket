@@ -46,6 +46,8 @@ follows [Semantic Versioning](https://semver.org/).
   `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
   built by a named constructor. See its
   [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+  Composer installs `kariricode/http` 6.3 and `kariricode/router` 6.0.3 or later with it, the first
+  versions for Exception 3.
 - The checks of this repository run on KaririCode DevKit 1.15.0, which also
   limits the cognitive complexity of a method to 15. Applications are not
   affected.
