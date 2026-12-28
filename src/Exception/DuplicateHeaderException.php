@@ -29,7 +29,20 @@ use KaririCode\Exception\ProtocolException;
  *
  * Example:
  *
- *     $negotiator->parseRequest($headWithTwoKeys);   // DuplicateHeaderException WS_1831
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Exception\DuplicateHeaderException;
+ *
+ * $negotiator = new HandshakeNegotiator();
+ * $head = "GET /chat HTTP/1.1\r\nSec-WebSocket-Key: one\r\nSec-WebSocket-Key: two\r\n\r\n";
+ * try {
+ *     $negotiator->parseRequest($head);
+ * } catch (DuplicateHeaderException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->header === 'sec-websocket-key' && $refused->status === 400);
+ * ```
  *
  * References: RFC 6455 §4.2.1, §11.3; ADR-005; KaririCode Specification
  * 4.8.1 §8.4; ADR-003, ADR-008.

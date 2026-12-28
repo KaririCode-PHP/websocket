@@ -27,9 +27,21 @@ use KaririCode\WebSocket\Exception\UnsupportedRequestException;
  *
  * Example:
  *
- *     $routes->route([WebSocketNormalizer::METHOD], '/chat/{room}', ChatRoom::class);
- *     $request = (new WebSocketNormalizer())->normalize($connection);
- *     $match = $routes->match($request->method, $request->uri);
+ * ```php
+ * use KaririCode\Router\Core\RouteRegistry;
+ * use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Integration\WebSocketNormalizer;
+ *
+ * $routes = new RouteRegistry();
+ * $routes->route([WebSocketNormalizer::METHOD], '/chat/{room}', 'ChatRoom');
+ *
+ * $connection = new WebSocketConnection('c1', '203.0.113.9:5000', new HandshakeRequest('/chat/ops', []));
+ * $request = (new WebSocketNormalizer())->normalize($connection);
+ * $match = $routes->match($request->method, $request->uri);
+ *
+ * assert($match->handler() === 'ChatRoom' && $match->parameters->get('room') === 'ops');
+ * ```
  *
  * References: kariricode/router RequestNormalizer and NormalizedRequest
  * (its ADR-002); RFC 6455 §3 (resource name); ADR-002.

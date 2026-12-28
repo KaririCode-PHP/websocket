@@ -30,7 +30,25 @@ use KaririCode\Exception\ProtocolException;
  *
  * Example:
  *
- *     $negotiator->negotiate($requestWithVersion8);   // UnsupportedVersionException WS_1828
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Exception\UnsupportedVersionException;
+ *
+ * $negotiator = new HandshakeNegotiator();
+ * $request = new HandshakeRequest('/chat', [
+ *     'host' => ['shop.example.com'], 'upgrade' => ['websocket'],
+ *     'connection' => ['Upgrade'], 'sec-websocket-version' => ['8'],
+ *     'sec-websocket-key' => ['dGhlIHNhbXBsZSBub25jZQ=='],
+ * ]);
+ * try {
+ *     $negotiator->negotiate($request);
+ * } catch (UnsupportedVersionException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->status === 426);
+ * ```
  *
  * References: RFC 6455 §4.2.2; ADR-005; KaririCode Specification 4.8.1
  * §8.4; ADR-003, ADR-008.

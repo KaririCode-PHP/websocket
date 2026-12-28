@@ -25,7 +25,34 @@ use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
  *
  * Example:
  *
- *     $session = new Session('203.0.113.9:51234', new ServerContext($handler, new HandshakeNegotiator(), new ConnectionPool(), new ServerOptions()));
+ * ```php
+ * use KaririCode\WebSocket\Contract\Connection;
+ * use KaririCode\WebSocket\Contract\MessageHandler;
+ * use KaririCode\WebSocket\Core\Connection\ConnectionPool;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Core\Server\ServerContext;
+ * use KaririCode\WebSocket\Core\Server\ServerOptions;
+ * use KaririCode\WebSocket\Core\Server\Session;
+ *
+ * $handler = new class implements MessageHandler {
+ *     public function onOpen(Connection $connection): void
+ *     {
+ *         $connection->send(Message::text('welcome'));
+ *     }
+ *     public function onMessage(Connection $connection, Message $message): void {}
+ *     public function onClose(Connection $connection, int $code, string $reason): void {}
+ *     public function onError(Connection $connection, Throwable $error): void {}
+ * };
+ * $context = new ServerContext($handler, new HandshakeNegotiator(), new ConnectionPool(), new ServerOptions());
+ *
+ * $head = "GET /chat HTTP/1.1\r\nHost: shop.example.com\r\nUpgrade: websocket\r\n"
+ *     . "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+ *     . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+ * (new Session('203.0.113.9:51234', $context))->receive($head);
+ *
+ * assert(count($context->pool) === 1);   // the accepted connection joined the shared pool
+ * ```
  *
  * References: ADR-004.
  *

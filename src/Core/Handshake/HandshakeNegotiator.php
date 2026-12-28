@@ -48,9 +48,19 @@ use KaririCode\WebSocket\Exception\UnsupportedVersionException;
  *
  * Example:
  *
- *     $negotiator = new HandshakeNegotiator(allowedOrigins: ['https://app.example.com'], subprotocols: ['chat.v2']);
- *     $head = $negotiator->head($buffer);              // null until "\r\n\r\n" arrives
- *     $response = $negotiator->negotiate($negotiator->parseRequest($head));
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ *
+ * $head = "GET /chat HTTP/1.1\r\nHost: shop.example.com\r\nUpgrade: websocket\r\n"
+ *     . "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+ *     . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+ *
+ * $negotiator = new HandshakeNegotiator();
+ * $response = $negotiator->negotiate($negotiator->parseRequest((string) $negotiator->head($head)));
+ *
+ * assert(str_starts_with($response->head, 'HTTP/1.1 101 Switching Protocols'));
+ * assert(str_contains($response->head, 'Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo='));
+ * ```
  *
  * References: RFC 6455 §4.1, §4.2.1, §4.2.2, §4.4, §10.2 (origin), §11.3
  * (header fields); RFC 9112 §2.2, §3, §5; RFC 6454; OWASP WebSocket

@@ -30,7 +30,20 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     Message::text("\xC3\x28");   // TextNotUtf8Exception WS_1840
+ * ```php
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Exception\TextNotUtf8Exception;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * try {
+ *     Message::text("\xC3\x28");
+ * } catch (TextNotUtf8Exception $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::TextNotUtf8);
+ * assert(Message::binary("\xC3\x28")->isBinary());
+ * ```
  *
  * References: RFC 6455; ADR-002; KaririCode Specification 4.8.1 §8.4;
  * ADR-003, ADR-008.

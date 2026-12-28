@@ -28,10 +28,18 @@ use KaririCode\WebSocket\Exception\TextNotUtf8Exception;
  *
  * Example:
  *
- *     $connection->send(Message::text(json_encode(['event' => 'joined'], JSON_THROW_ON_ERROR)));
- *     $connection->send(Message::binary($pngBytes));
- *     $connection->send(Message::failure(Failure::of($exception)));
- *     // {"error":{"code":"NOT_FOUND","message":"The requested resource does not exist."}}
+ * ```php
+ * use KaririCode\Exception\Failure;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ *
+ * assert(Message::text('{"event":"joined"}')->isText());
+ * assert(Message::binary("\x89PNG")->isBinary());
+ *
+ * // What an unexpected error tells the client: the category, not the internal text.
+ * $message = Message::failure(Failure::of(new LogicException('password rejected by db-01')));
+ * assert(str_contains($message->payload, '"code":"INTERNAL"'));
+ * assert(!str_contains($message->payload, 'db-01'));
+ * ```
  *
  * References: RFC 6455 §5.6 (data frames), §8.1 (UTF-8); ADR-001,
  * ADR-007; KaririCode Specification ADR-001 (decision 5).

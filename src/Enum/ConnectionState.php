@@ -22,9 +22,13 @@ namespace KaririCode\WebSocket\Enum;
  *
  * Example:
  *
- *     if ($connection->state()->canSend()) {
- *         $connection->send(Message::text('hello'));
- *     }
+ * ```php
+ * use KaririCode\WebSocket\Enum\ConnectionState;
+ *
+ * assert(ConnectionState::Open->canSend());
+ * assert(!ConnectionState::Closing->canSend());
+ * assert(ConnectionState::Closed->isClosed());
+ * ```
  *
  * References: RFC 6455 §4.1 (readyState), §7.1.1–§7.1.4.
  *

@@ -19,9 +19,20 @@ namespace KaririCode\WebSocket\Core\Handshake;
  *
  * Example:
  *
- *     $response = $negotiator->negotiate($request);
- *     fwrite($socket, $response->head);
- *     $response->subprotocol;   // "graphql-transport-ws" or null
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ *
+ * $negotiator = new HandshakeNegotiator(subprotocols: ['chat.v2']);
+ * $response = $negotiator->negotiate(new HandshakeRequest('/chat', [
+ *     'host' => ['shop.example.com'], 'upgrade' => ['websocket'], 'connection' => ['Upgrade'],
+ *     'sec-websocket-version' => ['13'], 'sec-websocket-key' => ['dGhlIHNhbXBsZSBub25jZQ=='],
+ *     'sec-websocket-protocol' => ['chat.v1, chat.v2'],
+ * ]));
+ *
+ * assert($response->subprotocol === 'chat.v2');
+ * assert(str_contains($response->head, "Sec-WebSocket-Protocol: chat.v2\r\n"));
+ * ```
  *
  * References: RFC 6455 §4.2.2 (server handshake), §1.9 (subprotocols);
  * ADR-005.

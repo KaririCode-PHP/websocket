@@ -35,8 +35,20 @@ use KaririCode\WebSocket\Exception\ConnectionClosedException;
  *
  * Example:
  *
- *     $connection->send(Message::text('hello'));
- *     $bytes = $connection->takeOutput();   // "\x81\x05hello", for the socket
+ * ```php
+ * use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Enum\ConnectionState;
+ *
+ * $connection = new WebSocketConnection('c1', '203.0.113.9:51234', new HandshakeRequest('/chat', []));
+ * $connection->send(Message::text('hello'));
+ * $connection->close(CloseCode::GoingAway, 'deploy');
+ *
+ * assert(str_starts_with($connection->takeOutput(), "\x81\x05hello\x88"));
+ * assert($connection->state() === ConnectionState::Closing);
+ * ```
  *
  * References: RFC 6455 §5.5.1, §5.5.2, §5.5.3, §7.1.2; ADR-002.
  *

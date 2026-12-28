@@ -29,7 +29,23 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     $connection->send(Message::text("late"));   // after close(): ConnectionClosedException WS_1850
+ * ```php
+ * use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Exception\ConnectionClosedException;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * $connection = new WebSocketConnection('c1', '203.0.113.9:51234', new HandshakeRequest('/chat', []));
+ * $connection->close();
+ * try {
+ *     $connection->send(Message::text('late'));
+ * } catch (ConnectionClosedException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::NotOpen);
+ * ```
  *
  * References: ADR-002; KaririCode Specification 4.8.1 §8.4; ADR-003,
  * ADR-008.

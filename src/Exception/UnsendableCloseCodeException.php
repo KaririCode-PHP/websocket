@@ -31,7 +31,18 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     Frame::close(1006);   // UnsendableCloseCodeException WS_1843
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Exception\UnsendableCloseCodeException;
+ *
+ * try {
+ *     Frame::close(1006);
+ * } catch (UnsendableCloseCodeException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->requested === 1006);
+ * ```
  *
  * References: RFC 6455; ADR-002; KaririCode Specification 4.8.1 §8.4;
  * ADR-003, ADR-008.

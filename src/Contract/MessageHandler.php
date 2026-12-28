@@ -24,13 +24,27 @@ use KaririCode\WebSocket\Core\Message\Message;
  *
  * Example:
  *
- *     final class Echo implements MessageHandler
+ * ```php
+ * use KaririCode\WebSocket\Contract\Connection;
+ * use KaririCode\WebSocket\Contract\MessageHandler;
+ * use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ *
+ * $echo = new class implements MessageHandler {
+ *     public function onOpen(Connection $connection): void {}
+ *     public function onMessage(Connection $connection, Message $message): void
  *     {
- *         public function onOpen(Connection $connection): void {}
- *         public function onMessage(Connection $connection, Message $message): void { $connection->send($message); }
- *         public function onClose(Connection $connection, int $code, string $reason): void {}
- *         public function onError(Connection $connection, \Throwable $error): void {}
+ *         $connection->send($message);
  *     }
+ *     public function onClose(Connection $connection, int $code, string $reason): void {}
+ *     public function onError(Connection $connection, Throwable $error): void {}
+ * };
+ *
+ * $connection = new WebSocketConnection('c1', '203.0.113.9:51234', new HandshakeRequest('/chat', []));
+ * $echo->onMessage($connection, Message::text('order 42'));
+ * assert($connection->takeOutput() === "\x81\x08order 42");
+ * ```
  *
  * References: RFC 6455 §7.1.5, §7.1.6, §7.4.1; ADR-002.
  *

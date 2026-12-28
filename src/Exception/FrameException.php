@@ -41,7 +41,21 @@ use KaririCode\WebSocket\Enum\CloseCode;
  *
  * Example:
  *
- *     try { $parsed = $parser->parse($buffer); } catch (FrameException $e) { $connection->close($e->closeCode); }
+ * ```php
+ * use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
+ * use KaririCode\WebSocket\Core\Frame\FrameParser;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Exception\FrameException;
+ *
+ * $connection = new WebSocketConnection('c1', '203.0.113.9:51234', new HandshakeRequest('/chat', []));
+ *
+ * try {
+ *     (new FrameParser())->parse("\x81\x05hello");   // a client frame that is not masked
+ * } catch (FrameException $e) {
+ *     $connection->close($e->closeCode);
+ * }
+ * assert($connection->takeOutput() === "\x88\x02\x03\xEA");   // Close 1002
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-003, ADR-008.
  *

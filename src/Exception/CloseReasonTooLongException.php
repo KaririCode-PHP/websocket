@@ -30,7 +30,20 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     Frame::close(CloseCode::NormalClosure, str_repeat('a', 124));   // CloseReasonTooLongException WS_1841
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\CloseReasonTooLongException;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * try {
+ *     Frame::close(CloseCode::NormalClosure, str_repeat('a', 124));
+ * } catch (CloseReasonTooLongException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::CloseReasonTooLong);
+ * ```
  *
  * References: RFC 6455; ADR-002; KaririCode Specification 4.8.1 §8.4;
  * ADR-003, ADR-008.

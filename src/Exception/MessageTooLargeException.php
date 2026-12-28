@@ -30,7 +30,22 @@ use KaririCode\WebSocket\Enum\CloseCode;
  *
  * Example:
  *
- *     $assembler->feed($fragment);   // past a 10 MiB limit: MessageTooLargeException WS_1808
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Core\Frame\MessageAssembler;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\MessageTooLargeException;
+ *
+ * $assembler = new MessageAssembler(maxMessageSize: 8);
+ * $assembler->feed(Frame::text('12345', fin: false));
+ * try {
+ *     $assembler->feed(Frame::continuation('6789'));
+ * } catch (MessageTooLargeException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->closeCode === CloseCode::MessageTooBig);
+ * ```
  *
  * References: RFC 6455 §7.4.1; ADR-001; KaririCode Specification 4.8.1
  * §8.4; ADR-003, ADR-008.

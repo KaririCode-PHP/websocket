@@ -27,7 +27,14 @@ use KaririCode\WebSocket\Exception\InvalidTimeoutException;
  *
  * Example:
  *
- *     $server = new WebSocketServer($handler, options: new ServerOptions(maxMessageSize: 65_536, closeTimeout: 2.0));
+ * ```php
+ * use KaririCode\WebSocket\Core\Server\ServerOptions;
+ *
+ * $options = new ServerOptions(maxMessageSize: 65_536, closeTimeout: 2.0);
+ *
+ * assert($options->maxMessageSize === 65_536);
+ * assert($options->maxPayloadSize === 1_048_576);   // the other limits keep their defaults
+ * ```
  *
  * References: RFC 6455 §7.1.1 (closing the TCP connection), §10.4
  * (implementation-specific limits); ADR-004.

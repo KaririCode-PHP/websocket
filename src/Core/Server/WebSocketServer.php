@@ -36,10 +36,40 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  *
  * Example:
  *
- *     $server = new WebSocketServer(new ChatHandler(), new HandshakeNegotiator(allowedOrigins: ['https://chat.example.com']));
- *     pcntl_async_signals(true);
- *     pcntl_signal(SIGTERM, static fn() => $server->stop());
- *     $server->start('0.0.0.0', 8080);
+ * ```php
+ * use KaririCode\WebSocket\Contract\Connection;
+ * use KaririCode\WebSocket\Contract\MessageHandler;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Core\Server\ServerOptions;
+ * use KaririCode\WebSocket\Core\Server\WebSocketServer;
+ *
+ * $handler = new class implements MessageHandler {
+ *     public function onOpen(Connection $connection): void
+ *     {
+ *         $connection->send(Message::text('welcome'));
+ *     }
+ *     public function onMessage(Connection $connection, Message $message): void {}
+ *     public function onClose(Connection $connection, int $code, string $reason): void {}
+ *     public function onError(Connection $connection, Throwable $error): void {}
+ * };
+ * $server = new WebSocketServer($handler, options: new ServerOptions(selectTimeout: 0.01));
+ * $server->listen('127.0.0.1', 0);   // any free port; in production, call start()
+ *
+ * $client = stream_socket_client('tcp://' . $server->address());
+ * assert($client !== false);
+ * $head = "GET /chat HTTP/1.1\r\nHost: shop.example.com\r\nUpgrade: websocket\r\n"
+ *     . "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+ *     . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+ * fwrite($client, $head);
+ * for ($round = 0; $round < 5; ++$round) {
+ *     $server->tick();
+ * }
+ *
+ * assert(count($server->connections()) === 1);
+ * assert(str_starts_with((string) fread($client, 4096), 'HTTP/1.1 101'));
+ * $server->stop();
+ * fclose($client);
+ * ```
  *
  * References: RFC 6455 §4.2, §7.1.1 (the server closes the TCP connection
  * first); PHP manual, stream_socket_server(), stream_select(); ADR-004.

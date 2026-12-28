@@ -22,8 +22,13 @@ namespace KaririCode\WebSocket\Enum;
  *
  * Example:
  *
- *     Opcode::tryFrom(0x9)?->isControl();  // true (Ping)
- *     Opcode::tryFrom(0x3);                // null: reserved
+ * ```php
+ * use KaririCode\WebSocket\Enum\Opcode;
+ *
+ * assert(Opcode::tryFrom(0x9)?->isControl() === true);   // Ping
+ * assert(!Opcode::Text->isControl());
+ * assert(Opcode::tryFrom(0x3) === null);                 // reserved by the RFC
+ * ```
  *
  * References: RFC 6455 §5.2, §5.5, §5.6, §11.8 (opcode registry).
  *

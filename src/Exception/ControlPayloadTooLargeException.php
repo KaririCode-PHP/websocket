@@ -31,7 +31,19 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     Frame::ping(str_repeat('a', 126));   // ControlPayloadTooLargeException WS_1844
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Exception\ControlPayloadTooLargeException;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * try {
+ *     Frame::ping(str_repeat('a', 126));
+ * } catch (ControlPayloadTooLargeException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::ControlPayloadTooLarge);
+ * ```
  *
  * References: RFC 6455; ADR-002; KaririCode Specification 4.8.1 §8.4;
  * ADR-003, ADR-008.

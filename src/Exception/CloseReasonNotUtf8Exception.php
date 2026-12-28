@@ -30,7 +30,20 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     Frame::close(CloseCode::NormalClosure, "\xC3\x28");   // CloseReasonNotUtf8Exception WS_1842
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\CloseReasonNotUtf8Exception;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * try {
+ *     Frame::close(CloseCode::NormalClosure, "\xC3\x28");
+ * } catch (CloseReasonNotUtf8Exception $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::CloseReasonNotUtf8);
+ * ```
  *
  * References: RFC 6455; ADR-002; KaririCode Specification 4.8.1 §8.4;
  * ADR-003, ADR-008.

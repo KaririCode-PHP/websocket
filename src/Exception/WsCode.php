@@ -30,12 +30,22 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         $parser->parse($buffer);
- *     } catch (FrameException $e) {
- *         $e->errorCode;  // WsCode::UnmaskedClientFrame (1802)
- *         $e->closeCode;  // CloseCode::ProtocolError (1002), sent to the client
- *     }
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\FrameParser;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\FrameException;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * try {
+ *     (new FrameParser())->parse("\x81\x05hello");
+ * } catch (FrameException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::UnmaskedClientFrame);   // which rule broke
+ * assert($refused->closeCode === CloseCode::ProtocolError);      // what the client is told
+ * assert(WsCode::prefix() === 'WS');
+ * ```
  *
  * References: KaririCode Spec V4.3.3 §8.4; RFC 6455 §7.4.1; kariricode/exception
  * ErrorCode and CODE-BLOCKS.md; ADR-003.

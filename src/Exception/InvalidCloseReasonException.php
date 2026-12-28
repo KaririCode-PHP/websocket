@@ -29,7 +29,19 @@ use KaririCode\WebSocket\Enum\CloseCode;
  *
  * Example:
  *
- *     ClosePayload::parse("\x03\xE8\xC3\x28");   // InvalidCloseReasonException WS_1814
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\ClosePayload;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\InvalidCloseReasonException;
+ *
+ * try {
+ *     ClosePayload::parse("\x03\xE8\xC3\x28");
+ * } catch (InvalidCloseReasonException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->closeCode === CloseCode::InvalidPayload);
+ * ```
  *
  * References: RFC 6455 §5.5.1, §8.1; ADR-001; KaririCode Specification
  * 4.8.1 §8.4; ADR-003, ADR-008.

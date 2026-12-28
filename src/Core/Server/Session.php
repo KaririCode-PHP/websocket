@@ -52,9 +52,38 @@ use KaririCode\WebSocket\Exception\HandshakeException;
  *
  * Example:
  *
- *     $session->receive(fread($socket, 65536));
- *     $written = fwrite($socket, $session->pending());
- *     $session->written($written);
+ * ```php
+ * use KaririCode\WebSocket\Contract\Connection;
+ * use KaririCode\WebSocket\Contract\MessageHandler;
+ * use KaririCode\WebSocket\Core\Connection\ConnectionPool;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Core\Server\ServerContext;
+ * use KaririCode\WebSocket\Core\Server\ServerOptions;
+ * use KaririCode\WebSocket\Core\Server\Session;
+ *
+ * $handler = new class implements MessageHandler {
+ *     public function onOpen(Connection $connection): void
+ *     {
+ *         $connection->send(Message::text('welcome'));
+ *     }
+ *     public function onMessage(Connection $connection, Message $message): void {}
+ *     public function onClose(Connection $connection, int $code, string $reason): void {}
+ *     public function onError(Connection $connection, Throwable $error): void {}
+ * };
+ * $context = new ServerContext($handler, new HandshakeNegotiator(), new ConnectionPool(), new ServerOptions());
+ * $session = new Session('203.0.113.9:51234', $context);
+ *
+ * $head = "GET /chat HTTP/1.1\r\nHost: shop.example.com\r\nUpgrade: websocket\r\n"
+ *     . "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+ *     . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+ * $session->receive($head);   // the bytes a socket would have read
+ *
+ * $output = $session->pending();   // the bytes to write back
+ * assert(str_starts_with($output, 'HTTP/1.1 101') && str_ends_with($output, 'welcome'));
+ * $session->written(strlen($output));
+ * assert($session->pending() === '');
+ * ```
  *
  * References: RFC 6455 §4.2, §5.4, §5.5, §7.1.1–§7.1.7, §7.4.1; ADR-002,
  * ADR-004, ADR-007; KaririCode Specification ADR-001 (decision 5).

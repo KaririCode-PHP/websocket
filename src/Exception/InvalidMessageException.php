@@ -31,7 +31,19 @@ namespace KaririCode\WebSocket\Exception;
  *
  * Example:
  *
- *     try { $connection->send(Message::text($payload)); } catch (InvalidMessageException $e) { $logger->error($e->getMessage()); }
+ * ```php
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Exception\InvalidMessageException;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * try {
+ *     Message::text("caf\xE9");   // Latin-1 bytes, not UTF-8
+ * } catch (InvalidMessageException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::TextNotUtf8);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-003, ADR-008.
  *

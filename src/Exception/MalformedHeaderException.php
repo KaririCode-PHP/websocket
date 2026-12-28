@@ -29,7 +29,19 @@ use KaririCode\Exception\ProtocolException;
  *
  * Example:
  *
- *     $negotiator->parseRequest("GET /chat HTTP/1.1\r\nHost example\r\n...");   // MalformedHeaderException WS_1824
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Exception\MalformedHeaderException;
+ *
+ * $negotiator = new HandshakeNegotiator();
+ * try {
+ *     $negotiator->parseRequest("GET /chat HTTP/1.1\r\nHost example\r\n\r\n");
+ * } catch (MalformedHeaderException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->status === 400);
+ * ```
  *
  * References: RFC 6455 §4.2.1; RFC 9110 §5; ADR-005; KaririCode
  * Specification 4.8.1 §8.4; ADR-003, ADR-008.

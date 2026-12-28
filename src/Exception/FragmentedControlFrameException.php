@@ -30,7 +30,20 @@ use KaririCode\WebSocket\Enum\CloseCode;
  *
  * Example:
  *
- *     $parser->parse("\x09\x80...");   // a Ping without FIN: FragmentedControlFrameException WS_1804
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\FrameParser;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\FragmentedControlFrameException;
+ *
+ * $parser = new FrameParser();
+ * try {
+ *     $parser->parse("\x09\x80" . "\x00\x00\x00\x00");   // a Ping without FIN
+ * } catch (FragmentedControlFrameException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->closeCode === CloseCode::ProtocolError);
+ * ```
  *
  * References: RFC 6455 §5.5; ADR-001; KaririCode Specification 4.8.1 §8.4;
  * ADR-003, ADR-008.

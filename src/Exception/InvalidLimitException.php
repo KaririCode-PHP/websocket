@@ -30,7 +30,18 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new FrameParser(maxPayloadSize: 0);   // InvalidLimitException WS_1860
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\FrameParser;
+ * use KaririCode\WebSocket\Exception\InvalidLimitException;
+ *
+ * try {
+ *     new FrameParser(maxPayloadSize: 0);
+ * } catch (InvalidLimitException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->limit === 'maxPayloadSize');
+ * ```
  *
  * References: ADR-001; KaririCode Specification 4.8.1 §8.4; ADR-003,
  * ADR-008.

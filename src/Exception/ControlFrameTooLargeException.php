@@ -30,7 +30,20 @@ use KaririCode\WebSocket\Enum\CloseCode;
  *
  * Example:
  *
- *     $parser->parse($pingOf200Bytes);   // ControlFrameTooLargeException WS_1803
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\FrameParser;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\ControlFrameTooLargeException;
+ *
+ * $parser = new FrameParser();
+ * try {
+ *     $parser->parse("\x89\xFE\x00\xC8");   // a Ping announcing 200 bytes
+ * } catch (ControlFrameTooLargeException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->closeCode === CloseCode::ProtocolError);
+ * ```
  *
  * References: RFC 6455 §5.5; ADR-001; KaririCode Specification 4.8.1 §8.4;
  * ADR-003, ADR-008.

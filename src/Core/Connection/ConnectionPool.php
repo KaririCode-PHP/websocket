@@ -25,10 +25,25 @@ use KaririCode\WebSocket\Exception\ConnectionException;
  *
  * Example:
  *
- *     $server->connections()->broadcast(
- *         Message::text('{"event":"deploy"}'),
- *         static fn(Connection $c): bool => $c->attribute('room') === '/ops',
- *     );
+ * ```php
+ * use KaririCode\WebSocket\Contract\Connection;
+ * use KaririCode\WebSocket\Core\Connection\ConnectionPool;
+ * use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ *
+ * $pool = new ConnectionPool();
+ * foreach (['c1' => '/ops', 'c2' => '/sales'] as $id => $room) {
+ *     $connection = new WebSocketConnection($id, '203.0.113.9:5000', new HandshakeRequest($room, []));
+ *     $pool->add($connection);
+ * }
+ *
+ * $sent = $pool->broadcast(
+ *     Message::text('{"event":"deploy"}'),
+ *     static fn (Connection $c): bool => $c->path() === '/ops',
+ * );
+ * assert($sent === 1 && count($pool) === 2);
+ * ```
  *
  * References: RFC 6455 §7.1.2 (no data after Close); ADR-002.
  *

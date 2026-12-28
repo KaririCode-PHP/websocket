@@ -31,7 +31,21 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     $assembler->feed(Frame::ping());   // ControlOpcodeInMessageException WS_1845
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Core\Frame\MessageAssembler;
+ * use KaririCode\WebSocket\Exception\ControlOpcodeInMessageException;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * $assembler = new MessageAssembler();
+ * try {
+ *     $assembler->feed(Frame::ping());
+ * } catch (ControlOpcodeInMessageException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::ControlOpcodeInMessage);
+ * ```
  *
  * References: RFC 6455; ADR-002; KaririCode Specification 4.8.1 §8.4;
  * ADR-003, ADR-008.

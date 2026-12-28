@@ -33,8 +33,16 @@ use KaririCode\WebSocket\Exception\UnsendableCloseCodeException;
  *
  * Example:
  *
- *     $frame = Frame::close(CloseCode::GoingAway, 'Server restart');
- *     $bytes = (new FrameWriter())->write($frame);
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Enum\Opcode;
+ *
+ * $frame = Frame::close(CloseCode::GoingAway, 'Server restart');
+ *
+ * assert($frame->opcode === Opcode::Close && $frame->fin);
+ * assert($frame->length() === 16);   // 2 bytes of code, 14 of reason
+ * ```
  *
  * References: RFC 6455 §5.2, §5.4, §5.5, §5.5.1, §7.4; ADR-001.
  *
