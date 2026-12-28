@@ -234,6 +234,9 @@ decides the answer (ADR-007):
 | Runtime | Close 1013 | Close 1013 |
 | Configuration, ContainerFailure, any other Throwable, and a send on a connection that is no longer open | Close 1011 | Close 1011 |
 
+When the `clientMessage()` of an exception throws, `onError` hears that second
+error too, and only this connection ends, with Close 1011.
+
 The message is `Message::failure()`, JSON in the shape
 `{"error":{"code":"NOT_FOUND","message":"The invoice does not exist.","reason":"INV_7210"}}`;
 `errors` (field errors) and `retryAfterSeconds` appear when the failure has

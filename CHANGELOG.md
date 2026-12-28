@@ -13,6 +13,9 @@ follows [Semantic Versioning](https://semver.org/).
   such as a `PermissionDenied`, used to leave the connection open; Close 1008
   now follows the message (ADR-007, amended). The README's "From 6.0" says
   how to keep such a client.
+- An exception whose own `clientMessage()` throws no longer stops the server
+  for every client: `onError` hears the second error, and only that connection
+  closes, with 1011.
 
 ### Changed
 

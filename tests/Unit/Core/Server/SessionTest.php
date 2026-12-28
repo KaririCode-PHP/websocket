@@ -526,6 +526,24 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function aFaultWhoseTextCannotBeReadClosesWith1011(): void
+    {
+        $failure = self::unreadable();
+        $handler = new RecordingHandler(onMessage: static function () use ($failure): void {
+            throw $failure;
+        });
+        $session = $this->opened($handler);
+
+        $session->receive(Client::text('first') . Client::text('second'));
+
+        self::assertSame("\x88\x10\x03\xF3Internal Error", $session->pending());
+        self::assertSame(['open', 'message', 'error', 'error'], $handler->events, 'the second message is discarded');
+        self::assertSame($failure, $handler->errors[0]);
+        self::assertSame('no translation', $handler->errors[1]->getMessage());
+    }
+
+    #[Test]
     public function onErrorMayCloseTheConnectionAndThenNoMessageFollows(): void
     {
         $handler = new RecordingHandler(
@@ -646,29 +664,21 @@ final class SessionTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
-    public function aFailedOpeningClosesAlthoughItsTextCannotBeRead(): void
+    public function aFailedOpeningWhoseTextCannotBeReadClosesWith1011(): void
     {
-        $handler = new RecordingHandler(onOpen: static function (): void {
-            throw new class ('members only') extends \RuntimeException implements ClientSafe, PermissionDenied {
-                #[\Override]
-                public function clientMessage(): string
-                {
-                    throw new \LogicException('no translation');
-                }
-            };
+        $failure = self::unreadable();
+        $handler = new RecordingHandler(onOpen: static function () use ($failure): void {
+            throw $failure;
         });
         $session = $this->session($handler);
 
-        try {
-            $session->receive(Client::handshake() . Client::text('sent with the handshake'));
-        } catch (\LogicException) {
-            // An event loop that goes on after the error of clientMessage().
-        }
-
+        $session->receive(Client::handshake() . Client::text('sent with the handshake'));
         $session->receive(Client::text('sent before the Close arrived'));
 
-        self::assertSame(self::ACCEPTED . self::REFUSED, $session->pending());
-        self::assertSame(['open', 'error'], $handler->events);
+        self::assertSame(self::ACCEPTED . "\x88\x10\x03\xF3Internal Error", $session->pending());
+        self::assertSame(['open', 'error', 'error'], $handler->events);
+        self::assertSame($failure, $handler->errors[0]);
+        self::assertSame('no translation', $handler->errors[1]->getMessage());
     }
 
     #[Test]
@@ -706,6 +716,18 @@ final class SessionTest extends TestCase
         $session->written(9);
 
         self::assertSame(substr(self::ACCEPTED, 9), $session->pending());
+    }
+
+    /** An exception whose own text for the client fails. */
+    private static function unreadable(): \Throwable
+    {
+        return new class ('members only') extends \RuntimeException implements ClientSafe, PermissionDenied {
+            #[\Override]
+            public function clientMessage(): string
+            {
+                throw new \LogicException('no translation');
+            }
+        };
     }
 
     /**

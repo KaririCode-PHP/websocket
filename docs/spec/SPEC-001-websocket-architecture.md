@@ -149,8 +149,9 @@ Configuration failures, among them an `InvalidMessageException` the
 handler caused (ADR-008), any other Throwable, and a `ConnectionException`
 the handler caused, with Close 1011. An exception from `onOpen` always ends
 the connection: Close 1008 follows the text message, and no data frame of
-that client reaches `onMessage`. `onClose` runs
-once per opened connection (ADR-002).
+that client reaches `onMessage`. When the exception's own text for the client
+cannot be read, that second error reaches `onError` too and the connection
+closes with 1011. `onClose` runs once per opened connection (ADR-002).
 
 ## 7. Closing
 

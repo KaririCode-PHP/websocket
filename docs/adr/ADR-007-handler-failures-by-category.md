@@ -118,6 +118,10 @@ never opened for the application, so it does not stay open.
 - An application that wants to keep a client after a failure in `onOpen`
   catches the exception there and sends `Message::failure()` itself.
 - The table of the decision still holds for `onMessage`.
+- The text of a message may come from the exception itself
+  (`ClientSafe::clientMessage()`). When reading it throws, `onError` hears
+  that second error too and the connection closes with 1011, from `onOpen` as
+  from `onMessage`; the loop goes on.
 
 Rejected: closing only for `PermissionDenied`. A missing room or a used-up
 quota refuses the client just as much, and the application would have to know

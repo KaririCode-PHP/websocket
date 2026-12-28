@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Tests\Unit\Core\Server;
 
+use KaririCode\Contract\Exception\ClientSafe;
+use KaririCode\Contract\Exception\PermissionDenied;
 use KaririCode\WebSocket\Contract\Connection;
 use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
 use KaririCode\WebSocket\Core\Message\Message;
@@ -130,6 +132,34 @@ final class WebSocketServerTest extends TestCase
         self::assertGreaterThanOrEqual(200_000_000, hrtime(true) - $started, 'the server waited for the answer');
         self::assertSame([[1006, '']], $handler->closes);
         self::assertSame('', $this->readRest($server, $client), 'and then closed the socket');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aFaultWhoseTextCannotBeReadEndsOnlyItsOwnConnection(): void
+    {
+        $handler = new RecordingHandler(onMessage: static function (Connection $connection, Message $message): void {
+            if ($message->payload === 'fail') {
+                throw new class ('members only') extends \RuntimeException implements ClientSafe, PermissionDenied {
+                    #[\Override]
+                    public function clientMessage(): string
+                    {
+                        throw new \LogicException('no translation');
+                    }
+                };
+            }
+
+            $connection->send(Message::text('echo: ' . $message->payload));
+        });
+        $server = $this->server($handler);
+        $other = $this->opened($server);
+        $failing = $this->opened($server);
+
+        fwrite($failing, Client::text('fail'));
+        self::assertSame("\x88\x10\x03\xF3Internal Error", $this->readBytes($server, $failing, 18));
+
+        fwrite($other, Client::text('hi'));
+        self::assertSame("\x81\x08echo: hi", $this->readBytes($server, $other, 10), 'the loop still serves the other client');
     }
 
     #[Test]
