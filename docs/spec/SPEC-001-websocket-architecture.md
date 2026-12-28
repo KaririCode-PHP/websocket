@@ -177,7 +177,8 @@ accept with a zero timeout; read up to `readChunk` bytes per readable
 client; write as much pending output as each writable socket takes; then
 drop sessions that are over (output written), that exceed
 `maxBufferedOutput`, or that are closing while the client neither answers the
-Close nor takes any output for `closeTimeout`. An interrupted `select` is an empty round. `start()` loops until `stop()`;
+Close nor takes any output for `closeTimeout`. An interrupted `select` is an
+empty round. `start()` loops until `stop()`, which any callback may call;
 `tick()` without a listening socket ends the loop (ADR-004).
 
 ## 9. Limits and options

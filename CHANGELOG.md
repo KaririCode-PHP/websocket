@@ -21,6 +21,11 @@ follows [Semantic Versioning](https://semver.org/).
   until TCP failed. A client that still reads is not cut off (ADR-004,
   amended).
 
+### Fixed
+
+- `stop()` called from `onClose` closes every client once. It used to end in
+  a `TypeError` when the server was dropping a client or already stopping.
+
 ### Changed
 
 - Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive

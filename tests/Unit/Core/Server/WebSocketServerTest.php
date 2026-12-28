@@ -312,6 +312,37 @@ final class WebSocketServerTest extends TestCase
     }
 
     #[Test]
+    public function stopFromOnCloseClosesEveryClientOnce(): void
+    {
+        [$server, $handler] = $this->stoppedByOnClose();
+        $clients = [$this->opened($server), $this->opened($server), $this->opened($server)];
+        array_values($server->connections()->all())[0]->close();
+
+        $this->tickUntil($server, static fn(): bool => $handler->closes !== []);   // the close timeout drops the first client
+
+        self::assertSame([[1006, ''], [1001, 'Going Away'], [1001, 'Going Away']], $handler->closes);
+        self::assertCount(0, $server->connections());
+        self::assertNull($server->address());
+        self::assertSame("\x88\x0C\x03\xE9Going Away", fread($clients[2], 64));
+    }
+
+    #[Test]
+    public function stopFromOnCloseInsideStopClosesEveryClientOnce(): void
+    {
+        [$server, $handler] = $this->stoppedByOnClose();
+        $clients = [$this->opened($server), $this->opened($server)];
+
+        $server->stop();
+
+        self::assertSame([[1001, 'Going Away'], [1001, 'Going Away']], $handler->closes);
+        self::assertCount(0, $server->connections());
+
+        foreach ($clients as $client) {
+            self::assertSame("\x88\x0C\x03\xE9Going Away", fread($client, 64));
+        }
+    }
+
+    #[Test]
     public function startRunsTheLoopUntilStop(): void
     {
         /** @var \ArrayObject<string, WebSocketServer> $holder */
@@ -391,6 +422,28 @@ final class WebSocketServerTest extends TestCase
 
         self::assertCount(0, $server->connections());
         self::assertFalse($server->isRunning());
+    }
+
+    /**
+     * A server whose handler calls stop() each time a connection ends.
+     *
+     * @return array{WebSocketServer, RecordingHandler}
+     */
+    private function stoppedByOnClose(): array
+    {
+        /** @var \ArrayObject<string, WebSocketServer> $holder */
+        $holder = new \ArrayObject();
+        $handler = new RecordingHandler(onClose: static function () use ($holder): void {
+            $server = $holder->offsetGet('server');
+
+            if ($server instanceof WebSocketServer) {
+                $server->stop();
+            }
+        });
+        $server = $this->server($handler, options: new ServerOptions(selectTimeout: 0.01, closeTimeout: 0.02));
+        $holder['server'] = $server;
+
+        return [$server, $handler];
     }
 
     private function server(RecordingHandler $handler, HandshakeNegotiator $negotiator = new HandshakeNegotiator(), ServerOptions $options = new ServerOptions(selectTimeout: 0.01)): WebSocketServer

@@ -18,8 +18,9 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  * socket takes (the rest waits for the next round, so a partial write
  * never loses a frame), and closes the sockets whose sessions are over, a
  * client that holds more unsent output than the limit, and a client that is
- * closing and neither answers the server's Close nor reads in time. start() binds and loops
- * until stop(); listen() and tick() let a caller drive the loop itself.
+ * closing and neither answers the server's Close nor reads in time. start()
+ * binds and loops until stop(), which any callback of the handler may call;
+ * listen() and tick() let a caller drive the loop itself.
  *
  * ARFA 1.3: P2 (sockets ↔ sessions). Spec V4.3.3: final; the socket state
  * of one process.
@@ -186,8 +187,10 @@ final class WebSocketServer
     public function stop(): void
     {
         $this->running = false;
+        $clients = $this->clients;
+        $this->clients = [];   // onClose may call stop() again: each client is closed once
 
-        foreach ($this->clients as [$socket, $session]) {
+        foreach ($clients as [$socket, $session]) {
             $session->shutdown(CloseCode::GoingAway);
             $pending = $session->pending();
             Silently::run(static fn(): int|false => fwrite($socket, $pending));
@@ -301,7 +304,11 @@ final class WebSocketServer
     {
         $options = $this->context->options;
 
-        foreach ($this->clients as [$socket, $session]) {
+        foreach ($this->clients as $id => [$socket, $session]) {
+            if (!isset($this->clients[$id])) {
+                continue;   // onClose of an earlier client called stop()
+            }
+
             $session->tick($now, $options->closeTimeout);
 
             if ($session->isDone() || strlen($session->pending()) > $options->maxBufferedOutput) {
