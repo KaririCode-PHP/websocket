@@ -814,6 +814,64 @@ final class SessionTest extends TestCase
         };
     }
 
+    #[Test]
+    public function theOutputCanBeTakenInChunks(): void
+    {
+        $session = $this->opened(new RecordingHandler(onMessage: static function (Connection $connection, Message $message): void {
+            $connection->send(Message::text($message->payload));
+        }));
+        $session->receive(Client::text('0123456789'));
+
+        self::assertSame(12, $session->unsent());
+        self::assertSame("\x81\x0A01", $session->chunk(4));
+        self::assertSame("\x81\x0A01", $session->chunk(4), 'a chunk stays until written() says it left');
+
+        $session->written(4);
+        self::assertSame(8, $session->unsent());
+        self::assertSame('234', $session->chunk(3));
+        self::assertSame('23456789', $session->pending());
+
+        $session->receive(Client::text('ab'));
+        self::assertSame(12, $session->unsent(), 'new output follows the rest of the old');
+        $session->written(9);
+        self::assertSame(3, $session->unsent());
+        self::assertSame("\x02ab", $session->chunk(100));
+        $session->written(3);
+        self::assertSame(0, $session->unsent());
+        self::assertSame('', $session->chunk(100));
+    }
+
+    #[Test]
+    public function outputWrittenInSmallStepsArrivesWhole(): void
+    {
+        $session = $this->opened(new RecordingHandler(onMessage: static function (Connection $connection, Message $message): void {
+            $connection->send(Message::binary($message->payload));
+        }));
+        $payload = random_bytes(5000);
+        $received = '';
+
+        foreach (str_split($payload, 1000) as $part) {
+            $session->receive(Client::frame(0x2, $part));
+            $chunk = $session->chunk(300);   // slower than the output grows
+            $received .= $chunk;
+            $session->written(strlen($chunk));
+        }
+
+        while ($session->unsent() > 0) {
+            $chunk = $session->chunk(300);
+            $received .= $chunk;
+            $session->written(strlen($chunk));
+        }
+
+        $frames = '';
+
+        foreach (str_split($payload, 1000) as $part) {
+            $frames .= "\x82\x7E\x03\xE8" . $part;
+        }
+
+        self::assertSame($frames, $received);
+    }
+
     /**
      * A handler that authorizes in onOpen and throws PermissionDenied.
      *

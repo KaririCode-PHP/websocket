@@ -22,8 +22,8 @@ use KaririCode\WebSocket\Exception\HandshakeException;
 
 /**
  * The protocol of one client socket, without the socket: bytes in through
- * receive(), bytes out through pending() and written(). It runs the
- * opening handshake (a refusal gets a fixed HTTP response and the socket
+ * receive(), bytes out through pending() or chunk(), and written(). It runs
+ * the opening handshake (a refusal gets a fixed HTTP response and the socket
  * closes), then the frames: pings get pongs, pongs are ignored, a Close is
  * echoed and the server closes first (RFC 6455 §7.1.1), data frames become
  * messages, and a protocol error sends a Close with its code before the
@@ -106,6 +106,9 @@ final class Session
 
     private string $output = '';
 
+    /** The bytes of $output the socket has taken; written() cuts them off in large pieces. */
+    private int $sent = 0;
+
     private ?WebSocketConnection $connection = null;
 
     /** The socket closes once the output is written. */
@@ -150,17 +153,43 @@ final class Session
         $this->frames($this->connection);
     }
 
-    /** The bytes waiting for the socket, the connection's outbox included. */
+    /**
+     * The bytes waiting for the socket, the connection's outbox included.
+     * After a partial write this copies the rest: a loop that writes a large
+     * output in many steps takes chunk() instead.
+     */
     public function pending(): string
     {
-        $this->output .= $this->connection?->takeOutput() ?? '';
+        $this->collect();
+        $this->cut();
 
         return $this->output;
     }
 
+    /** How many bytes wait for the socket, the connection's outbox included. */
+    public function unsent(): int
+    {
+        $this->collect();
+
+        return strlen($this->output) - $this->sent;
+    }
+
+    /** The first bytes that wait for the socket, at most $limit; they stay until written() says they left. */
+    public function chunk(int $limit): string
+    {
+        $this->collect();
+
+        return substr($this->output, $this->sent, $limit);
+    }
+
     public function written(int $bytes): void
     {
-        $this->output = substr($this->output, $bytes);
+        $this->sent += $bytes;
+
+        // Cutting only when at least half has left copies each byte once on average; a cut per write was quadratic.
+        if ($this->sent * 2 >= strlen($this->output)) {
+            $this->cut();
+        }
 
         if ($bytes > 0) {
             $this->waitingSince = null;   // the client still reads: tick() starts a new wait
@@ -170,7 +199,7 @@ final class Session
     /** True when the socket should close now: the session is over and its output is written. */
     public function isDone(): bool
     {
-        return $this->finished && $this->pending() === '';
+        return $this->finished && $this->unsent() === 0;
     }
 
     /**
@@ -216,10 +245,22 @@ final class Session
         $this->report(CloseCode::AbnormalClosure->value, '');
     }
 
+    private function collect(): void
+    {
+        $this->output .= $this->connection?->takeOutput() ?? '';
+    }
+
+    private function cut(): void
+    {
+        $this->output = substr($this->output, $this->sent);
+        $this->sent = 0;
+    }
+
     private function discardOutput(): void
     {
         $this->connection?->takeOutput();
         $this->output = '';
+        $this->sent = 0;
     }
 
     private function handshake(): void

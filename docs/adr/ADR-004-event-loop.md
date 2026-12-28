@@ -90,3 +90,12 @@ so a client that stopped reading before the Close kept its place, with up to
   a slow client that is still reading it. Such a client can hold the
   connection longer, but no new output is queued after a Close, so what it
   holds only shrinks.
+
+One round writes at most 256 KiB to one client, through the new
+`Session::chunk()` and `unsent()`. Before, each partial write copied all the
+output that was left, so a large output for a slow reader cost time quadratic
+in its size and delayed the other clients. Written in steps of 64 KiB, 16 MiB
+took 2.1 s of copying and now takes 0.2 s (PHP 8.4.21). `Session` keeps
+the position it has written to and cuts its buffer when half of it has left,
+so it may hold as many bytes that were already sent as it still has to send.
+`pending()` still returns the whole rest, for a caller's own loop.

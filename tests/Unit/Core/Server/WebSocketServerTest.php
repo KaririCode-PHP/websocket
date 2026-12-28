@@ -252,6 +252,22 @@ final class WebSocketServerTest extends TestCase
     }
 
     #[Test]
+    public function aLargeMessageReachesTheClientWhole(): void
+    {
+        $payload = random_bytes(3_000_000);
+        $server = $this->server(new RecordingHandler(onMessage: static function (Connection $connection) use ($payload): void {
+            $connection->send(Message::binary($payload));
+        }));
+        $client = $this->opened($server);
+
+        fwrite($client, Client::text('download'));
+        $received = $this->readBytes($server, $client, 3_000_010);
+
+        self::assertSame("\x82\x7F" . pack('J', 3_000_000), substr($received, 0, 10));
+        self::assertSame(hash('sha256', $payload), hash('sha256', substr($received, 10)));
+    }
+
+    #[Test]
     public function aQuietRoundWaitsForTheSelectTimeout(): void
     {
         $server = $this->server(new RecordingHandler(), options: new ServerOptions(selectTimeout: 0.05));

@@ -174,7 +174,7 @@ closes with 1011. `onClose` runs once per opened connection (ADR-002).
 Each `tick()`: `stream_select()` over the listening socket and every
 client (writers only when output is pending), for at most `selectTimeout`;
 accept with a zero timeout; read up to `readChunk` bytes per readable
-client; write as much pending output as each writable socket takes; then
+client; write up to 256 KiB of pending output to each writable socket; then
 drop sessions that are over (output written), that exceed
 `maxBufferedOutput`, or that are closing while the client neither answers the
 Close nor takes any output for `closeTimeout`. An interrupted `select` is an

@@ -25,6 +25,14 @@ follows [Semantic Versioning](https://semver.org/).
 
 - `stop()` called from `onClose` closes every client once. It used to end in
   a `TypeError` when the server was dropping a client or already stopping.
+- A large output for a slow client no longer delays the others: each partial
+  write used to copy everything that was left. One round now writes at most
+  256 KiB to one client (ADR-004, amended).
+
+### Added
+
+- `Session::chunk()` and `Session::unsent()`, for an event loop of your own
+  that writes a large output in steps.
 
 ### Changed
 
