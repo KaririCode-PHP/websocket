@@ -18,16 +18,18 @@ follows [Semantic Versioning](https://semver.org/).
   closes, with 1011.
 - `closeTimeout` also disconnects a client that stops reading before the
   connection has closed; it used to keep its place and its unsent output
-  until TCP failed. A client that still reads is not cut off (ADR-004,
-  amended).
+  until TCP failed. The time starts again whenever the socket takes output.
+  A client that reads very slowly can still be cut off, and with a
+  `closeTimeout` of zero or a fraction of a second even a fast one loses the
+  end of a large output: the README's "From 6.0" says how to choose the value
+  (ADR-004, amended).
 
 ### Fixed
 
 - `stop()` called from `onClose` closes every client once. It used to end in
   a `TypeError` when the server was dropping a client or already stopping.
 - A large output for a slow client delays the others far less: each partial
-  write used to copy everything that was left. One round now writes at most
-  256 KiB to one client (ADR-004, amended).
+  write used to copy everything that was left (ADR-004, amended).
 
 ### Added
 

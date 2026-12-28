@@ -205,8 +205,8 @@ final class Session
     /**
      * Gives up on a client that is closing and, for $timeout seconds,
      * neither answers the server's Close nor takes any output. The output
-     * always gets one round to be written, so a timeout of zero loses none
-     * that the socket would take.
+     * always gets one round to be written; with a timeout of zero, the first
+     * round in which the socket takes nothing drops the rest.
      */
     public function tick(float $now, float $timeout): void
     {

@@ -14,9 +14,9 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  * Serves browsers and other WebSocket clients from one PHP process, so an
  * application can push data to them at any moment. It runs on non-blocking
  * sockets and stream_select(): each round of tick() accepts new clients, feeds the
- * bytes it reads to their sessions, writes up to 256 KiB of pending output
- * to each socket that takes it (the rest waits for the next round, so a
- * partial write never loses a frame), and closes the sockets whose sessions are over, a
+ * bytes it reads to their sessions, writes as much pending output as each
+ * socket takes (the rest waits for the next round, so a partial write
+ * never loses a frame), and closes the sockets whose sessions are over, a
  * client that holds more unsent output than the limit, and a client that is
  * closing and neither answers the server's Close nor reads in time. start()
  * binds and loops until stop(), which any callback of the handler may call;
@@ -84,7 +84,7 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  */
 final class WebSocketServer
 {
-    /** The most one round writes to one client, so a large output does not delay the others. */
+    /** The bytes given to one fwrite(): after a partial write only these were copied, not the whole output. */
     private const int WRITE_CHUNK = 262_144;
 
     /** @var resource|null */
@@ -292,14 +292,18 @@ final class WebSocketServer
             return;   // read() dropped it in this round
         }
 
-        $chunk = $session->chunk(self::WRITE_CHUNK);
-        $written = Silently::run(static fn(): int|false => fwrite($socket, $chunk));
+        do {
+            $chunk = $session->chunk(self::WRITE_CHUNK);
+            $written = Silently::run(static fn(): int|false => fwrite($socket, $chunk));
 
-        if ($written === false) {
-            $this->drop($socket, $session);
-        } else {
+            if ($written === false) {
+                $this->drop($socket, $session);
+
+                return;
+            }
+
             $session->written($written);
-        }
+        } while ($written === self::WRITE_CHUNK && $session->unsent() > 0);
     }
 
     /** Closes the sockets whose sessions are over or hold too much unsent output. */

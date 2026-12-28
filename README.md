@@ -293,7 +293,8 @@ try {
   how many clients connect, or how fast: a proxy or the application does.
 - **Memory.** The size limits above hold for each client, and there is no
   limit for all clients together. PHP ends the process, and every connection
-  with it, when `memory_limit` is reached. Choose `maxMessageSize`,
+  with it, when `memory_limit` is reached. A connection can hold almost twice
+  `maxBufferedOutput`, because sent bytes are released in large pieces. Choose `maxMessageSize`,
   `maxBufferedOutput`, the number of clients and `memory_limit` together:
   with the defaults and a `memory_limit` of 128M, 13 clients that each send
   most of a 10 MiB message are enough to reach it.
@@ -308,8 +309,11 @@ try {
   fails or a proxy ends the connection.
   `closeTimeout` covers only a connection that is closing: it ends when the
   client neither answers the Close nor takes any output for that long, and
-  the unsent output is lost. A client that still reads, however slowly,
-  keeps its place until the output is written.
+  the unsent output is lost. A socket takes output in steps, when it has room
+  for one, so a client that reads too slowly for one step in that time is cut
+  off too. Over a loopback connection, as from a proxy on the same machine, a
+  step was about 300 KB on Linux: with the default of 5 s, a client that reads
+  less than about 60 KB/s loses the rest of a large output.
 - **Parameter names of `onClose`.** The server passes its arguments by name,
   so a handler keeps the names `$connection`, `$code` and `$reason`. With
   other names the call fails, and `onError` receives the PHP error instead.
@@ -415,7 +419,10 @@ before.
 
 `closeTimeout` now also ends a closing connection whose client has stopped
 reading: after 5 s without taking any output, it is disconnected and loses
-the rest. Raise `closeTimeout` when your clients pause for longer than that.
+the rest. Raise `closeTimeout` when your clients pause for longer than that
+or read very slowly ([Limits](#limits)). A value of zero or a fraction of a
+second, which in 6.0 only skipped the wait for the client's Close, now cuts a
+large output even for a fast client: give it a few seconds.
 
 ### From 5.x
 

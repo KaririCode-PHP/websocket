@@ -251,6 +251,23 @@ final class WebSocketServerTest extends TestCase
         self::assertCount(1, $server->connections());
     }
 
+    /** A loop of the application that calls tick() once for each of its events sends no less than the socket takes. */
+    #[Test]
+    public function oneRoundWritesAllTheSocketTakes(): void
+    {
+        $server = $this->server(new RecordingHandler());
+        $client = $this->opened($server);
+        $message = Message::binary(str_repeat('x', 1_000_000));
+
+        for ($event = 0; $event < 40; ++$event) {
+            $server->connections()->broadcast($message);
+            $server->tick();
+            self::assertSame(1_000_010, strlen((string) stream_get_contents($client, 1_000_010)), 'the client reads at full speed');
+        }
+
+        self::assertCount(1, $server->connections());
+    }
+
     #[Test]
     public function aLargeMessageReachesTheClientWhole(): void
     {

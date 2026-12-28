@@ -86,15 +86,22 @@ so a client that stopped reading before the Close kept its place, with up to
 - The wait starts again each time the socket takes some output. A client that
   neither answers nor reads for `closeTimeout` is disconnected and its unsent
   output is dropped.
+- A socket takes output in steps, when it has room for one: about 300 KB over
+  loopback on Linux. A client that needs longer than `closeTimeout` to read one
+  step, less than about 60 KB/s with the default, is cut off too. The server
+  cannot tell it from a client that stopped; the README says so.
 - Rejected: a fixed limit from the Close on. It would cut a large message for
   a slow client that is still reading it. Such a client can hold the
   connection longer, but no new output is queued after a Close, so what it
   holds only shrinks.
 
-One round writes at most 256 KiB to one client, through the new
-`Session::chunk()` and `unsent()`. Before, each partial write copied all the
-output that was left, so a large output for a slow reader cost time quadratic
-in its size and delayed the other clients. Written in steps of 64 KiB, 16 MiB
+A round writes to each socket in steps of 256 KiB, through the new
+`Session::chunk()` and `unsent()`, until the socket takes less than a whole
+step. Before, each partial write copied all the output that was left, so a
+large output for a slow reader cost time quadratic in its size and delayed the
+other clients. Rejected: one step per round. A loop of the application that
+calls `tick()` once per event would pile up output for a client that reads at
+full speed, and disconnect it. Written in steps of 64 KiB, 16 MiB
 took 2.1 s of copying and now takes 0.2 s (PHP 8.4.21). `Session` keeps
 the position it has written to and cuts its buffer when half of it has left,
 so it may hold as many bytes that were already sent as it still has to send.
