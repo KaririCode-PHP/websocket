@@ -37,7 +37,7 @@ use KaririCode\Exception\ProtocolException;
  * $request = new HandshakeRequest('/chat', [
  *     'upgrade' => ['websocket'], 'connection' => ['Upgrade'],
  *     'sec-websocket-version' => ['13'],
- *     'sec-websocket-key' => ['dGhlIHNhbXBsZSBub25jZQ=='],
+ *     'sec-websocket-key' => [base64_encode('the sample nonce')],
  * ]);
  * try {
  *     $negotiator->negotiate($request);

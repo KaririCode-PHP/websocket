@@ -81,7 +81,7 @@ use KaririCode\WebSocket\Exception\HandshakeException;
  *
  * $head = "GET /chat HTTP/1.1\r\nHost: shop.example.com\r\nUpgrade: websocket\r\n"
  *     . "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
- *     . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+ *     . "Sec-WebSocket-Key: " . base64_encode('the sample nonce') . "\r\n\r\n";
  * $session->receive($head);   // the bytes a socket would have read
  *
  * $output = $session->pending();   // the bytes to write back

@@ -74,7 +74,7 @@ $handler = new LaneMoves();
 $negotiator = new HandshakeNegotiator(allowedOrigins: ['https://app.example.com']);
 $session = new Session('203.0.113.9:51234', new ServerContext($handler, $negotiator, new ConnectionPool(), new ServerOptions()));
 $session->receive("GET /game HTTP/1.1\r\nHost: game.example.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-    . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nOrigin: https://app.example.com\r\n\r\n");
+    . "Sec-WebSocket-Key: " . base64_encode('the sample nonce') . "\r\nSec-WebSocket-Version: 13\r\nOrigin: https://app.example.com\r\n\r\n");
 $session->written(strlen($session->pending()));
 
 $passes = max(1, (int) ($argv[1] ?? 1));

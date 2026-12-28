@@ -26,7 +26,7 @@ namespace KaririCode\WebSocket\Core\Handshake;
  * $negotiator = new HandshakeNegotiator(subprotocols: ['chat.v2']);
  * $response = $negotiator->negotiate(new HandshakeRequest('/chat', [
  *     'host' => ['shop.example.com'], 'upgrade' => ['websocket'], 'connection' => ['Upgrade'],
- *     'sec-websocket-version' => ['13'], 'sec-websocket-key' => ['dGhlIHNhbXBsZSBub25jZQ=='],
+ *     'sec-websocket-version' => ['13'], 'sec-websocket-key' => [base64_encode('the sample nonce')],
  *     'sec-websocket-protocol' => ['chat.v1, chat.v2'],
  * ]));
  *

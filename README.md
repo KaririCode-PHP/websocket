@@ -162,7 +162,7 @@ $client = stream_socket_client('tcp://' . $server->address());
 
 // What a browser sends for new WebSocket('ws://localhost/chat'), then the text "Hello", masked:
 fwrite($client, "GET /chat HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-    . "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
+    . "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " . base64_encode('the sample nonce') . "\r\n\r\n");
 fwrite($client, "\x81\x85" . 'mask' . ('Hello' ^ 'maskm'));
 
 for ($round = 0; $round < 5; ++$round) {

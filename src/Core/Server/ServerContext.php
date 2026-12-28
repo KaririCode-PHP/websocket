@@ -48,7 +48,7 @@ use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
  *
  * $head = "GET /chat HTTP/1.1\r\nHost: shop.example.com\r\nUpgrade: websocket\r\n"
  *     . "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
- *     . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+ *     . "Sec-WebSocket-Key: " . base64_encode('the sample nonce') . "\r\n\r\n";
  * (new Session('203.0.113.9:51234', $context))->receive($head);
  *
  * assert(count($context->pool) === 1);   // the accepted connection joined the shared pool

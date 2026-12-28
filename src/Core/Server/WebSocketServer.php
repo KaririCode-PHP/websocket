@@ -63,7 +63,7 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  * assert($client !== false);
  * $head = "GET /chat HTTP/1.1\r\nHost: shop.example.com\r\nUpgrade: websocket\r\n"
  *     . "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
- *     . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+ *     . "Sec-WebSocket-Key: " . base64_encode('the sample nonce') . "\r\n\r\n";
  * fwrite($client, $head);
  * for ($round = 0; $round < 5; ++$round) {
  *     $server->tick();

@@ -53,7 +53,7 @@ use KaririCode\WebSocket\Exception\UnsupportedVersionException;
  *
  * $head = "GET /chat HTTP/1.1\r\nHost: shop.example.com\r\nUpgrade: websocket\r\n"
  *     . "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
- *     . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+ *     . "Sec-WebSocket-Key: " . base64_encode('the sample nonce') . "\r\n\r\n";
  *
  * $negotiator = new HandshakeNegotiator();
  * $response = $negotiator->negotiate($negotiator->parseRequest((string) $negotiator->head($head)));
