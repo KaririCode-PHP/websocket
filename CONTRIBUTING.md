@@ -6,13 +6,14 @@
 composer install     # from composer.lock: kariricode/exception, http, router and their dependencies
 kcode init           # install the toolchain pinned in devkit.php into .kcode/
 composer check       # cs-check, phpstan (max), psalm (1), complexity, the suites, mutation
-composer security    # audit of the runtime and the toolchain, secret scan
+composer security    # audit of the runtime and the toolchain, secret scan, fail-closed tests
+kcode test --group=fail-closed   # the tests that send hostile input or a fault and expect a refusal
 composer sbom        # CycloneDX 1.5 SBOM
 ```
 
-[KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) installs the tools and runs this repository's configs (ADR-006). Install 1.9.0 and check it against its published SHA-256. The instruction lane needs Valgrind (`composer perf-cachegrind`). Mutation testing needs pcov or Xdebug; the server tests need a loopback interface, and one of them needs ext-pcntl and ext-posix.
+[KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) installs the tools and runs this repository's configs (ADR-006). Install the release that `.github/workflows/ci.yml` pins by version and SHA-256. The instruction lane needs Valgrind (`composer perf-cachegrind`). Mutation testing needs pcov or Xdebug; the server tests need a loopback interface, and one of them needs ext-pcntl and ext-posix.
 
-## Code rules (KaririCode Specification 4.8.1)
+## Code rules (KaririCode Specification 4.11.0)
 
 - **Files.** `declare(strict_types=1)`, one type per file, PSR-4, PER Coding Style.
 - **Type docblocks.** Each states the domain role, its preconditions, thread-safety and side effects, a usage example, references and an `@see` link (§17). The conformance suite checks the markers.
@@ -27,4 +28,4 @@ composer sbom        # CycloneDX 1.5 SBOM
 
 - **ADRs** go in `docs/adr/` with Status, Date, and the sections Context, Decision, Consequences, Alternatives Considered and References, in that order.
 - **Commits** follow Conventional Commits.
-- **Releases** follow Semantic Versioning. Tags should be signed (`git tag -s`); releases created from the GitHub UI are not, for now.
+- **Releases** follow Semantic Versioning. Release tags are signed (`git tag -s`).

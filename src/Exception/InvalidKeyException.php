@@ -29,7 +29,25 @@ use KaririCode\Exception\ProtocolException;
  *
  * Example:
  *
- *     $negotiator->negotiate($requestWithShortKey);   // InvalidKeyException WS_1829
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Exception\InvalidKeyException;
+ *
+ * $negotiator = new HandshakeNegotiator();
+ * $request = new HandshakeRequest('/chat', [
+ *     'host' => ['shop.example.com'], 'upgrade' => ['websocket'],
+ *     'connection' => ['Upgrade'], 'sec-websocket-version' => ['13'],
+ *     'sec-websocket-key' => ['c2hvcnQ='],
+ * ]);
+ * try {
+ *     $negotiator->negotiate($request);
+ * } catch (InvalidKeyException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->status === 400);
+ * ```
  *
  * References: RFC 6455 §4.2.1; ADR-005; KaririCode Specification 4.8.1
  * §8.4; ADR-003, ADR-008.

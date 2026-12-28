@@ -10,7 +10,7 @@ use KaririCode\WebSocket\Core\Message\Message;
 
 /**
  * A message handler that records every event and can run a test's code
- * on open and on message.
+ * in each callback.
  */
 final class RecordingHandler implements MessageHandler
 {
@@ -30,6 +30,7 @@ final class RecordingHandler implements MessageHandler
      * @param (\Closure(Connection): void)|null             $onOpen
      * @param (\Closure(Connection, Message): void)|null    $onMessage
      * @param (\Closure(Connection, \Throwable): void)|null $onError
+     * @param (\Closure(): void)|null                       $onClose
      */
     public function __construct(
         private readonly ?\Closure $onOpen = null,
@@ -37,6 +38,7 @@ final class RecordingHandler implements MessageHandler
         private readonly bool $failOnError = false,
         private readonly bool $failOnClose = false,
         private readonly ?\Closure $onError = null,
+        private readonly ?\Closure $onClose = null,
     ) {}
 
     #[\Override]
@@ -65,6 +67,10 @@ final class RecordingHandler implements MessageHandler
     {
         $this->events[] = 'close';
         $this->closes[] = [$code, $reason];
+
+        if ($this->onClose !== null) {
+            ($this->onClose)();
+        }
 
         if ($this->failOnClose) {
             throw new \LogicException('onClose failed');

@@ -30,7 +30,19 @@ use KaririCode\WebSocket\Enum\CloseCode;
  *
  * Example:
  *
- *     ClosePayload::parse("\x03");   // InvalidClosePayloadException WS_1812
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\ClosePayload;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\InvalidClosePayloadException;
+ *
+ * try {
+ *     ClosePayload::parse("\x03");   // half a status code
+ * } catch (InvalidClosePayloadException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->closeCode === CloseCode::ProtocolError);
+ * ```
  *
  * References: RFC 6455 §5.5.1; ADR-001; KaririCode Specification 4.8.1
  * §8.4; ADR-003, ADR-008.

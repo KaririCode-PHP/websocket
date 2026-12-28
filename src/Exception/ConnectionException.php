@@ -26,7 +26,23 @@ namespace KaririCode\WebSocket\Exception;
  *
  * Example:
  *
- *     try { $connection->send($message); } catch (ConnectionException $e) { $logger->info($e->getMessage()); }
+ * ```php
+ * use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Exception\ConnectionException;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * $connection = new WebSocketConnection('c1', '203.0.113.9:51234', new HandshakeRequest('/chat', []));
+ * $connection->close();
+ *
+ * try {
+ *     $connection->send(Message::text('price update'));
+ * } catch (ConnectionException $e) {
+ *     $refused = $e;   // the client is leaving: skip it and go on
+ * }
+ * assert(isset($refused) && $refused->errorCode === WsCode::NotOpen);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-003, ADR-008.
  *

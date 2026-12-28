@@ -6,6 +6,78 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.1.0] — 2026-12-28
+
+### Security
+
+- Every exception from `onOpen` ends the connection, and no message of that
+  client reaches `onMessage`. An exception that is answered with a message,
+  such as a `PermissionDenied`, used to leave the connection open; Close 1008
+  now follows the message (ADR-007, amended). The README's "From 6.0" says
+  how to keep such a client.
+- An exception whose own `clientMessage()` throws no longer stops the server
+  for every client: `onError` hears the second error, and only that connection
+  closes, with 1011.
+- `closeTimeout` also disconnects a client that stops reading before the
+  connection has closed; it used to keep its place and its unsent output
+  until TCP failed. The time starts again whenever the socket takes output.
+  A client that reads very slowly can still be cut off, and with a
+  `closeTimeout` of zero or a fraction of a second even a fast one loses the
+  end of a large output: the README's "From 6.0" says how to choose the value
+  (ADR-004, amended).
+
+### Fixed
+
+- `stop()` called from `onClose` closes every client once. It used to end in
+  a `TypeError` when the server was dropping a client or already stopping.
+- A large output for a slow client delays the others far less: each partial
+  write used to copy everything that was left (ADR-004, amended).
+
+### Added
+
+- `Session::chunk()` and `Session::unsent()`, for an event loop of your own
+  that writes a large output in steps.
+
+### Changed
+
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+  Composer installs `kariricode/http` 6.3 and `kariricode/router` 6.0.3 or later with it, the first
+  versions for Exception 3.
+- The checks of this repository run on KaririCode DevKit 1.15.0, which also
+  limits the cognitive complexity of a method to 15. Applications are not
+  affected.
+- Verify both CI installers against their pinned signed tag, source commit,
+  PHAR digest and attestation.
+- The tests that expect a refusal are grouped as `fail-closed`, and
+  `composer security` runs them.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
+
+### Documentation
+
+- `MessageHandler` says that `onClose()` keeps its parameter names: the server
+  passes them by name.
+- The README opens with what the library is for, its use cases and its
+  feature families (Specification 4.11.0 §17.2, E-101).
+- Every public type has an example that runs.
+- The README and `SECURITY.md` state a limit that already existed: memory is
+  bounded for each client only, not for all clients together. They also say
+  how to send field errors: a thrown exception does not carry them.
+- `SECURITY.md` describes the supply chain of the package.
+
+## [6.0.1] — 2026-12-20
+
+### Documentation
+
+- Route private vulnerability reports to security@kariricode.org and clarify the
+  support boundaries in `SECURITY.md`. No runtime changes.
+
 ## [6.0.0] — 2026-12-18
 
 Conformance with KaririCode Specification 4.8.1: each failure has its own
@@ -264,5 +336,10 @@ published:
   (ADR-002).
 - `require-dev`: the toolchain comes from `devkit.php`.
 
-[Unreleased]: https://github.com/KaririCode-PHP/websocket/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/websocket/compare/v6.1.0...HEAD
+[6.1.0]: https://github.com/KaririCode-PHP/websocket/compare/v6.0.1...v6.1.0
+[6.0.1]: https://github.com/KaririCode-PHP/websocket/compare/v6.0.0...v6.0.1
+[6.0.0]: https://github.com/KaririCode-PHP/websocket/compare/v5.0.0...v6.0.0
+[5.0.0]: https://github.com/KaririCode-PHP/websocket/compare/v4.1.0...v5.0.0
+[4.1.0]: https://github.com/KaririCode-PHP/websocket/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/KaririCode-PHP/websocket/releases/tag/v4.0.0

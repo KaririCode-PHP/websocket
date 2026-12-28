@@ -30,7 +30,19 @@ use KaririCode\Exception\ProtocolException;
  *
  * Example:
  *
- *     $negotiator->head($bufferOf9KiB);   // the 8 KiB default: HandshakeTooLargeException WS_1820
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Exception\HandshakeTooLargeException;
+ *
+ * $negotiator = new HandshakeNegotiator();
+ * try {
+ *     $negotiator->head(str_repeat('a', 9000));   // past the 8 KiB default
+ * } catch (HandshakeTooLargeException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->status === 431);
+ * ```
  *
  * References: RFC 6455 §4.2.1; RFC 6585 §5; ADR-005; KaririCode
  * Specification 4.8.1 §8.4; ADR-003, ADR-008.

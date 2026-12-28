@@ -30,7 +30,20 @@ use KaririCode\WebSocket\Enum\CloseCode;
  *
  * Example:
  *
- *     $parser->parse("\x81\xFF\x80...");   // LengthOutOfRangeException WS_1807
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\FrameParser;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\LengthOutOfRangeException;
+ *
+ * $parser = new FrameParser();
+ * try {
+ *     $parser->parse("\x82\xFF\x80\x00\x00\x00\x00\x00\x00\x00");
+ * } catch (LengthOutOfRangeException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->closeCode === CloseCode::ProtocolError);
+ * ```
  *
  * References: RFC 6455 §5.2; ADR-001; KaririCode Specification 4.8.1 §8.4;
  * ADR-003, ADR-008.

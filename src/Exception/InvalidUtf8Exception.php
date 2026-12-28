@@ -30,7 +30,21 @@ use KaririCode\WebSocket\Enum\CloseCode;
  *
  * Example:
  *
- *     $assembler->feed(Frame::text("\xC3\x28"));   // InvalidUtf8Exception WS_1811
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Core\Frame\MessageAssembler;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\InvalidUtf8Exception;
+ *
+ * $assembler = new MessageAssembler();
+ * try {
+ *     $assembler->feed(Frame::text("\xC3\x28"));
+ * } catch (InvalidUtf8Exception $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->closeCode === CloseCode::InvalidPayload);
+ * ```
  *
  * References: RFC 6455 §5.6, §8.1; ADR-001; KaririCode Specification 4.8.1
  * §8.4; ADR-003, ADR-008.

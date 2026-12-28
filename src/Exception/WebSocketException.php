@@ -27,11 +27,18 @@ use Throwable;
  *
  * Example:
  *
- *     try {
- *         $server->listen('0.0.0.0', 8080);
- *     } catch (WebSocketException $e) {
- *         $logger->error($e->getMessage(), ['code' => $e->errorCode->value]);   // "[WS_1851] The server could not listen ..."
- *     }
+ * ```php
+ * use KaririCode\WebSocket\Core\Server\ServerOptions;
+ * use KaririCode\WebSocket\Exception\WebSocketException;
+ *
+ * try {
+ *     new ServerOptions(closeTimeout: -1.0);
+ * } catch (WebSocketException $e) {
+ *     $logged = $e->getMessage();
+ *     $code = $e->errorCode->value;
+ * }
+ * assert(isset($logged, $code) && $code === 1861 && str_starts_with($logged, '[WS_1861]'));
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-003, ADR-008.
  *

@@ -30,7 +30,38 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     $server->listen('0.0.0.0', 80);   // without the right to bind it: BindFailedException WS_1851
+ * ```php
+ * use KaririCode\WebSocket\Contract\Connection;
+ * use KaririCode\WebSocket\Contract\MessageHandler;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Core\Server\WebSocketServer;
+ * use KaririCode\WebSocket\Exception\BindFailedException;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * $handler = new class implements MessageHandler {
+ *     public function onOpen(Connection $connection): void
+ *     {
+ *         $connection->send(Message::text('welcome'));
+ *     }
+ *     public function onMessage(Connection $connection, Message $message): void {}
+ *     public function onClose(Connection $connection, int $code, string $reason): void {}
+ *     public function onError(Connection $connection, Throwable $error): void {}
+ * };
+ * $first = new WebSocketServer($handler);
+ * $first->listen('127.0.0.1', 0);
+ * $port = (int) substr((string) strrchr((string) $first->address(), ':'), 1);
+ * $second = new WebSocketServer($handler);   // the port is now taken
+ *
+ * try {
+ *     $second->listen('127.0.0.1', $port);
+ * } catch (BindFailedException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::BindFailed);
+ * assert($refused->address === 'tcp://127.0.0.1:' . $port);
+ * $first->stop();
+ * ```
  *
  * References: ADR-004; KaririCode Specification 4.8.1 §8.4; ADR-003,
  * ADR-008.

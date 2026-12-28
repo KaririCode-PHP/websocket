@@ -29,7 +29,19 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     (new WebSocketNormalizer())->normalize(new \stdClass());   // UnsupportedRequestException WS_1870
+ * ```php
+ * use KaririCode\WebSocket\Exception\UnsupportedRequestException;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ * use KaririCode\WebSocket\Integration\WebSocketNormalizer;
+ *
+ * try {
+ *     (new WebSocketNormalizer())->normalize(new stdClass());
+ * } catch (UnsupportedRequestException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::NotAConnection);
+ * ```
  *
  * References: kariricode/router RequestNormalizer; ADR-002; KaririCode
  * Specification 4.8.1 §8.4; ADR-003, ADR-008.

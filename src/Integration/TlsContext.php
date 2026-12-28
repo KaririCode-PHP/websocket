@@ -27,9 +27,19 @@ use KaririCode\Http\Core\Security\TlsConfiguration;
  *
  * Example:
  *
- *     $server = stream_socket_server('tls://0.0.0.0:8443', $code, $message, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, TlsContext::create($tls));
- *     $client = stream_socket_accept($server, 5);
- *     $certificate = TlsContext::clientCertificate($client);   // null without one
+ * ```php
+ * use KaririCode\Http\Core\Security\TlsConfiguration;
+ * use KaririCode\WebSocket\Integration\TlsContext;
+ *
+ * $tls = TlsConfiguration::serverOnly('/etc/ssl/shop.crt', '/etc/ssl/shop.key');
+ * $context = TlsContext::create($tls);   // for stream_socket_server('tls://0.0.0.0:8443', ...)
+ *
+ * $options = stream_context_get_options($context);
+ * assert($options['ssl']['disable_compression'] === true);
+ * assert($options['ssl']['local_cert'] === '/etc/ssl/shop.crt');
+ * $plain = fopen('php://memory', 'r');   // pass the accepted client stream here
+ * assert($plain !== false && TlsContext::clientCertificate($plain) === null);
+ * ```
  *
  * References: RFC 6455 §10.6 (TLS); RFC 8446; PHP manual, SSL context
  * options; kariricode/http, decision record 007 (client-certificate trust).

@@ -11,14 +11,16 @@ use KaririCode\WebSocket\Enum\CloseCode;
 use KaririCode\WebSocket\Exception\BindFailedException;
 
 /**
- * A single-process WebSocket server on non-blocking sockets and
- * stream_select(). Each round of tick() accepts new clients, feeds the
- * bytes it reads to their sessions, writes as much pending output as each
- * socket takes (the rest waits for the next round, so a partial write
+ * Serves browsers and other WebSocket clients from one PHP process, so an
+ * application can push data to them at any moment. It runs on non-blocking
+ * sockets and stream_select(): each round of tick() accepts new clients, feeds the
+ * bytes it reads to their sessions, writes pending output to each socket
+ * while it has room (the rest waits for the next round, so a partial write
  * never loses a frame), and closes the sockets whose sessions are over, a
- * client that holds more unsent output than the limit, and a client that
- * does not answer the server's Close in time. start() binds and loops
- * until stop(); listen() and tick() let a caller drive the loop itself.
+ * client that holds more unsent output than the limit, and a client that is
+ * closing and neither answers the server's Close nor reads in time. start()
+ * binds and loops until stop(), which any callback of the handler may call;
+ * listen() and tick() let a caller drive the loop itself.
  *
  * ARFA 1.3: P2 (sockets ↔ sessions). Spec V4.3.3: final; the socket state
  * of one process.
@@ -26,8 +28,10 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  * Preconditions: the handler's methods return quickly (they run inside
  * the loop). TLS terminates in front of the server (a reverse proxy), or
  * the caller builds its own loop on Integration\TlsContext; the loop
- * itself speaks plain TCP. For many thousands of connections, an event
- * loop extension or another runtime fits better than stream_select().
+ * itself speaks plain TCP. stream_select() handles descriptors below
+ * FD_SETSIZE (1024 on common Linux builds): beyond a few hundred
+ * connections per process, an event loop extension or another runtime
+ * fits better.
  *
  * Thread-safety: one process, one thread; not shareable.
  *
@@ -36,10 +40,40 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  *
  * Example:
  *
- *     $server = new WebSocketServer(new ChatHandler(), new HandshakeNegotiator(allowedOrigins: ['https://chat.example.com']));
- *     pcntl_async_signals(true);
- *     pcntl_signal(SIGTERM, static fn() => $server->stop());
- *     $server->start('0.0.0.0', 8080);
+ * ```php
+ * use KaririCode\WebSocket\Contract\Connection;
+ * use KaririCode\WebSocket\Contract\MessageHandler;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Core\Server\ServerOptions;
+ * use KaririCode\WebSocket\Core\Server\WebSocketServer;
+ *
+ * $handler = new class implements MessageHandler {
+ *     public function onOpen(Connection $connection): void
+ *     {
+ *         $connection->send(Message::text('welcome'));
+ *     }
+ *     public function onMessage(Connection $connection, Message $message): void {}
+ *     public function onClose(Connection $connection, int $code, string $reason): void {}
+ *     public function onError(Connection $connection, Throwable $error): void {}
+ * };
+ * $server = new WebSocketServer($handler, options: new ServerOptions(selectTimeout: 0.01));
+ * $server->listen('127.0.0.1', 0);   // any free port; in production, call start()
+ *
+ * $client = stream_socket_client('tcp://' . $server->address());
+ * assert($client !== false);
+ * $head = "GET /chat HTTP/1.1\r\nHost: shop.example.com\r\nUpgrade: websocket\r\n"
+ *     . "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+ *     . "Sec-WebSocket-Key: " . base64_encode('the sample nonce') . "\r\n\r\n";
+ * fwrite($client, $head);
+ * for ($round = 0; $round < 5; ++$round) {
+ *     $server->tick();
+ * }
+ *
+ * assert(count($server->connections()) === 1);
+ * assert(str_starts_with((string) fread($client, 4096), 'HTTP/1.1 101'));
+ * $server->stop();
+ * fclose($client);
+ * ```
  *
  * References: RFC 6455 §4.2, §7.1.1 (the server closes the TCP connection
  * first); PHP manual, stream_socket_server(), stream_select(); ADR-004.
@@ -50,6 +84,9 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  */
 final class WebSocketServer
 {
+    /** The bytes given to one fwrite(): after a partial write only these were copied, not the whole output. */
+    private const int WRITE_CHUNK = 262_144;
+
     /** @var resource|null */
     private mixed $socket = null;
 
@@ -153,8 +190,10 @@ final class WebSocketServer
     public function stop(): void
     {
         $this->running = false;
+        $clients = $this->clients;
+        $this->clients = [];   // onClose may call stop() again: each client is closed once
 
-        foreach ($this->clients as [$socket, $session]) {
+        foreach ($clients as [$socket, $session]) {
             $session->shutdown(CloseCode::GoingAway);
             $pending = $session->pending();
             Silently::run(static fn(): int|false => fwrite($socket, $pending));
@@ -181,7 +220,7 @@ final class WebSocketServer
         foreach ($this->clients as [$socket, $session]) {
             $read[] = $socket;
 
-            if ($session->pending() !== '') {
+            if ($session->unsent() > 0) {
                 $write[] = $socket;
             }
         }
@@ -253,14 +292,36 @@ final class WebSocketServer
             return;   // read() dropped it in this round
         }
 
-        $pending = $session->pending();
-        $written = Silently::run(static fn(): int|false => fwrite($socket, $pending));
+        do {
+            $chunk = $session->chunk(self::WRITE_CHUNK);
+            $written = Silently::run(static fn(): int|false => fwrite($socket, $chunk));
 
-        if ($written === false) {
-            $this->drop($socket, $session);
-        } else {
+            if ($written === false) {
+                $this->drop($socket, $session);
+
+                return;
+            }
+
             $session->written($written);
-        }
+        } while ($written === self::WRITE_CHUNK && $session->unsent() > 0 && self::hasRoom($socket));
+    }
+
+    /**
+     * Whether select() still reports the socket as writable. One that is
+     * filled to the last byte takes nothing again until about a third of its
+     * buffer has left, so a slow reader would look like one that stopped.
+     *
+     * @param resource $socket
+     */
+    private static function hasRoom(mixed $socket): bool
+    {
+        $read = null;
+        $write = [$socket];
+        $except = null;
+
+        return Silently::run(static function () use (&$read, &$write, &$except): int|false {
+            return stream_select($read, $write, $except, 0);
+        }) === 1;
     }
 
     /** Closes the sockets whose sessions are over or hold too much unsent output. */
@@ -268,10 +329,14 @@ final class WebSocketServer
     {
         $options = $this->context->options;
 
-        foreach ($this->clients as [$socket, $session]) {
+        foreach ($this->clients as $id => [$socket, $session]) {
+            if (!isset($this->clients[$id])) {
+                continue;   // onClose of an earlier client called stop()
+            }
+
             $session->tick($now, $options->closeTimeout);
 
-            if ($session->isDone() || strlen($session->pending()) > $options->maxBufferedOutput) {
+            if ($session->isDone() || $session->unsent() > $options->maxBufferedOutput) {
                 $this->drop($socket, $session);
             }
         }

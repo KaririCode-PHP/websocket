@@ -74,3 +74,38 @@ exception from `onMessage` escape the loop and stop the server.
 - PHP manual, `stream_select()`, `stream_socket_server()`,
   `pcntl_async_signals()`.
 - https://www.php.net/manual/en/function.stream-select.php
+
+## Amendment (6.1.0, 2026-12-28)
+
+`closeTimeout` covers every connection that is closing, whoever closed it,
+and a refused handshake. Until 6.0 it ended only the wait for the client's
+Close: a session with unsent output stayed until the socket took all of it,
+so a client that stopped reading before the Close kept its place, with up to
+`maxBufferedOutput` in memory.
+
+- The wait starts again each time the socket takes some output. A client that
+  neither answers nor reads for `closeTimeout` is disconnected and its unsent
+  output is dropped.
+- A socket takes output in steps, when it has room for one: about 300 KB over
+  loopback on Linux. A client that needs longer than `closeTimeout` to read one
+  step, less than about 60 KB/s with the default, is cut off too. The server
+  cannot tell it from a client that stopped; the README says so.
+- Rejected: a fixed limit from the Close on. It would cut a large message for
+  a slow client that is still reading it. Such a client can hold the
+  connection longer, but no new output is queued after a Close, so what it
+  holds only shrinks.
+
+A round writes to each socket in steps of 256 KiB, through the new
+`Session::chunk()` and `unsent()`, while `stream_select()` reports room for
+more. Before, each partial write copied all the output that was left, so a
+large output for a slow reader cost time quadratic in its size and delayed the
+other clients. Rejected: one step per round. A loop of the application that
+calls `tick()` once per event would pile up output for a client that reads at
+full speed, and disconnect it. Rejected too: writing until the socket is full.
+It then takes nothing more until about 950 KB have left (loopback, Linux), so
+`closeTimeout` would cut off clients that read less than about 190 KB/s.
+Written in steps of 64 KiB, 16 MiB
+took 2.1 s of copying and now takes 0.2 s (PHP 8.4.21). `Session` keeps
+the position it has written to and cuts its buffer when half of it has left,
+so it may hold as many bytes that were already sent as it still has to send.
+`pending()` still returns the whole rest, for a caller's own loop.

@@ -30,7 +30,22 @@ use KaririCode\WebSocket\Enum\CloseCode;
  *
  * Example:
  *
- *     $assembler->feed(Frame::text("b"));   // while "a" waits for its fragments: InterleavedDataFrameException WS_1810
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Core\Frame\MessageAssembler;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\InterleavedDataFrameException;
+ *
+ * $assembler = new MessageAssembler();
+ * $assembler->feed(Frame::text('a', fin: false));
+ * try {
+ *     $assembler->feed(Frame::text('b'));
+ * } catch (InterleavedDataFrameException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->closeCode === CloseCode::ProtocolError);
+ * ```
  *
  * References: RFC 6455 §5.4; ADR-001; KaririCode Specification 4.8.1 §8.4;
  * ADR-003, ADR-008.

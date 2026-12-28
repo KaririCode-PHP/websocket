@@ -28,7 +28,19 @@ use KaririCode\Exception\ProtocolException;
  *
  * Example:
  *
- *     $negotiator->parseRequest("POST /chat HTTP/1.1\r\n...");   // MethodNotGetException WS_1822
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Exception\MethodNotGetException;
+ *
+ * $negotiator = new HandshakeNegotiator();
+ * try {
+ *     $negotiator->parseRequest("POST /chat HTTP/1.1\r\n\r\n");
+ * } catch (MethodNotGetException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->status === 400);
+ * ```
  *
  * References: RFC 6455 §4.2.1; ADR-005; KaririCode Specification 4.8.1
  * §8.4; ADR-003, ADR-008.

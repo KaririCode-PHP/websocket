@@ -35,7 +35,19 @@ namespace KaririCode\WebSocket\Exception;
  *
  * Example:
  *
- *     try { $response = $negotiator->negotiate($negotiator->parseRequest($head)); } catch (HandshakeException $e) { fwrite($socket, HandshakeNegotiator::rejection($e->status)); }
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Exception\HandshakeException;
+ *
+ * $negotiator = new HandshakeNegotiator();
+ *
+ * try {
+ *     $negotiator->parseRequest("POST /chat HTTP/1.1\r\n\r\n");
+ * } catch (HandshakeException $e) {
+ *     $answer = HandshakeNegotiator::rejection($e->status);   // write it, then close the socket
+ * }
+ * assert(isset($answer) && str_starts_with($answer, 'HTTP/1.1 400 Bad Request'));
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-003, ADR-008.
  *

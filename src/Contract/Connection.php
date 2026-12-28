@@ -30,11 +30,23 @@ use KaririCode\WebSocket\Enum\ConnectionState;
  *
  * Example:
  *
- *     public function onOpen(Connection $connection): void
- *     {
- *         $connection->putAttribute('room', $connection->request()->path());
- *         $connection->send(Message::text('welcome'));
- *     }
+ * ```php
+ * use KaririCode\WebSocket\Contract\Connection;
+ * use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ *
+ * $greet = static function (Connection $connection): void {
+ *     $connection->putAttribute('room', $connection->path());
+ *     $connection->send(Message::text('welcome'));
+ * };
+ *
+ * $connection = new WebSocketConnection('c1', '203.0.113.9:51234', new HandshakeRequest('/chat', []));
+ * $greet($connection);
+ *
+ * assert($connection->attribute('room') === '/chat');
+ * assert($connection->takeOutput() === "\x81\x07welcome");
+ * ```
  *
  * References: RFC 6455 §1.4, §5.5.2, §7.1.2; ADR-002.
  *

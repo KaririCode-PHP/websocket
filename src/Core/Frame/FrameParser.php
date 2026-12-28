@@ -40,13 +40,18 @@ use KaririCode\WebSocket\Exception\UnmaskedClientFrameException;
  *
  * Example:
  *
- *     $parser = new FrameParser(maxPayloadSize: 65536);
- *     $offset = 0;
- *     while (($result = $parser->parse($buffer, $offset)) !== null) {
- *         [$frame, $used] = $result;
- *         $offset += $used;
- *     }
- *     $buffer = substr($buffer, $offset);
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\FrameParser;
+ *
+ * $key = "\x11\x22\x33\x44";   // a client masks every frame
+ * $wire = "\x81\x85" . $key . FrameParser::applyMask('hello', $key);
+ *
+ * $parser = new FrameParser(maxPayloadSize: 65536);
+ * assert($parser->parse(substr($wire, 0, 4)) === null);   // not complete yet
+ *
+ * [$frame, $used] = $parser->parse($wire) ?? [null, 0];
+ * assert($frame?->payload === 'hello' && $used === strlen($wire));
+ * ```
  *
  * References: RFC 6455 §5.1 (masking), §5.2 (base framing, minimal
  * length), §5.3 (masking key), §5.5 (control frames), §10.4 (limits);

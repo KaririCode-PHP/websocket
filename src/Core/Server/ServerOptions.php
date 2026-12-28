@@ -12,8 +12,10 @@ use KaririCode\WebSocket\Exception\InvalidTimeoutException;
  * The limits and timeouts of a WebSocketServer: the largest frame and
  * message a client may send, how much unsent output a connection may hold
  * before it is dropped (a client that stops reading), how long one loop
- * round waits for sockets, how long the server waits for the client's
- * Close after sending its own, and how many bytes it reads at a time.
+ * round waits for sockets, how long the server waits for a client that is
+ * closing and neither answers the Close nor reads, and how many bytes it
+ * reads at a time. The sizes hold for each client: PHP's memory_limit has
+ * to cover the sum over all clients.
  *
  * ARFA 1.3: P1 (immutable). Spec V4.3.3: final readonly Value Object,
  * validated on construction.
@@ -27,7 +29,14 @@ use KaririCode\WebSocket\Exception\InvalidTimeoutException;
  *
  * Example:
  *
- *     $server = new WebSocketServer($handler, options: new ServerOptions(maxMessageSize: 65_536, closeTimeout: 2.0));
+ * ```php
+ * use KaririCode\WebSocket\Core\Server\ServerOptions;
+ *
+ * $options = new ServerOptions(maxMessageSize: 65_536, closeTimeout: 2.0);
+ *
+ * assert($options->maxMessageSize === 65_536);
+ * assert($options->maxPayloadSize === 1_048_576);   // the other limits keep their defaults
+ * ```
  *
  * References: RFC 6455 §7.1.1 (closing the TCP connection), §10.4
  * (implementation-specific limits); ADR-004.

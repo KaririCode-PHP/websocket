@@ -3,11 +3,11 @@
     "php_version": "8.4.28",
     "lanes": {
         "websocket-messages/jit": {
-            "instructions": 5847398,
+            "instructions": 5846552,
             "ratio": null
         },
         "websocket-messages/opcache": {
-            "instructions": 3662979,
+            "instructions": 3709708,
             "ratio": null
         }
     }

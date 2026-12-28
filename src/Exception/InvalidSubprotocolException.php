@@ -30,7 +30,18 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new HandshakeNegotiator(subprotocols: ['chat v2']);   // InvalidSubprotocolException WS_1863
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Exception\InvalidSubprotocolException;
+ *
+ * try {
+ *     new HandshakeNegotiator(subprotocols: ['chat v2']);
+ * } catch (InvalidSubprotocolException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->subprotocol === 'chat v2');
+ * ```
  *
  * References: ADR-005; KaririCode Specification 4.8.1 §8.4; ADR-003,
  * ADR-008.

@@ -29,7 +29,25 @@ use KaririCode\Exception\ProtocolException;
  *
  * Example:
  *
- *     $negotiator->negotiate($requestWithConnectionClose);   // MissingConnectionUpgradeException WS_1827
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Exception\MissingConnectionUpgradeException;
+ *
+ * $negotiator = new HandshakeNegotiator();
+ * $request = new HandshakeRequest('/chat', [
+ *     'host' => ['shop.example.com'], 'upgrade' => ['websocket'], 'connection' => ['close'],
+ *     'sec-websocket-version' => ['13'],
+ *     'sec-websocket-key' => [base64_encode('the sample nonce')],
+ * ]);
+ * try {
+ *     $negotiator->negotiate($request);
+ * } catch (MissingConnectionUpgradeException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->status === 400);
+ * ```
  *
  * References: RFC 6455 §4.2.1; ADR-005; KaririCode Specification 4.8.1
  * §8.4; ADR-003, ADR-008.

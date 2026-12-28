@@ -1,7 +1,7 @@
 # SPEC-001 — kariricode/websocket Architecture
 
-**Version:** 6.0.0 · **Spec:** KaririCode 4.8.1 · **ARFA:** 1.3, level 1 · **ASVS:** 5.0, level 1
-**Date:** 2026-12-18 (first written 2026-03-03)
+**Version:** 6.1.0 · **Spec:** KaririCode 4.11.0 · **ARFA:** 1.3, level 1 · **ASVS:** 5.0, level 1
+**Date:** 2026-12-28 (first written 2026-03-03)
 
 ## 1. Scope
 
@@ -13,10 +13,10 @@ client can break is checked, and each failure has its own code (ADR-003).
 It is not a client, and it does not implement extensions
 (permessage-deflate) or TLS in its loop (§11).
 
-Dependencies: `kariricode/exception` ^2.1 (family bases, code table, the
+Dependencies: `kariricode/exception` ^3.0 (family bases, code table, the
 classification of a failure),
-`kariricode/http` ^5.0 (TLS settings and client certificates, imported only
-by `src/Integration`), `kariricode/router` ^5.0 (imported only by
+`kariricode/http` ^6.0.1 (TLS settings and client certificates, imported only
+by `src/Integration`), `kariricode/router` ^6.0.1 (imported only by
 `src/Integration`). ext-openssl is suggested for `Integration\TlsContext`.
 
 ## 2. Types
@@ -147,8 +147,11 @@ DeadlineExceeded as a text message (`Message::failure()`), the connection
 staying open; Unauthenticated with Close 1008; Runtime with Close 1013;
 Configuration failures, among them an `InvalidMessageException` the
 handler caused (ADR-008), any other Throwable, and a `ConnectionException`
-the handler caused, with Close 1011. `onClose` runs
-once per opened connection (ADR-002).
+the handler caused, with Close 1011. An exception from `onOpen` always ends
+the connection: Close 1008 follows the text message, and no data frame of
+that client reaches `onMessage`. When the exception's own text for the client
+cannot be read, that second error reaches `onError` too and the connection
+closes with 1011. `onClose` runs once per opened connection (ADR-002).
 
 ## 7. Closing
 
@@ -160,7 +163,8 @@ once per opened connection (ADR-002).
 | Server `close($code)`, client answers | Close `$code` | the client's code | closed after the answer |
 | Server `close($code)`, no answer in `closeTimeout` | Close `$code` | 1006 | closed at the timeout |
 | Protocol error | Close 1002, 1007 or 1009 | the same code | closed |
-| Handler exception the client can act on | a text message (ADR-007) | — | open |
+| `onMessage` exception the client can act on | a text message (ADR-007) | — | open |
+| `onOpen` exception the client can act on | a text message, then Close 1008 (ADR-007) | the client's answer, or 1006 | closed |
 | Handler exception: Unauthenticated, Runtime, other | Close 1008, 1013 or 1011 | the client's answer, or 1006 | closed |
 | `WebSocketServer::stop()` | Close 1001 | 1001 | closed |
 | TCP lost or reset | nothing | 1006 | closed |
@@ -170,10 +174,12 @@ once per opened connection (ADR-002).
 Each `tick()`: `stream_select()` over the listening socket and every
 client (writers only when output is pending), for at most `selectTimeout`;
 accept with a zero timeout; read up to `readChunk` bytes per readable
-client; write as much pending output as each writable socket takes; then
+client; write pending output to each writable socket in steps of 256 KiB, while
+it has room; then
 drop sessions that are over (output written), that exceed
-`maxBufferedOutput`, or whose Close went unanswered for `closeTimeout`. An
-interrupted `select` is an empty round. `start()` loops until `stop()`;
+`maxBufferedOutput`, or that are closing while the client neither answers the
+Close nor takes any output for `closeTimeout`. An interrupted `select` is an
+empty round. `start()` loops until `stop()`, which any callback may call;
 `tick()` without a listening socket ends the loop (ADR-004).
 
 ## 9. Limits and options
@@ -185,7 +191,7 @@ interrupted `select` is an empty round. `start()` loops until `stop()`;
 | `ServerOptions::$maxMessageSize` | 10 MiB | one message, all fragments |
 | `ServerOptions::$maxBufferedOutput` | 16 MiB | unsent output per client |
 | `ServerOptions::$selectTimeout` | 0.2 s | longest wait of one round |
-| `ServerOptions::$closeTimeout` | 5 s | wait for the client's Close |
+| `ServerOptions::$closeTimeout` | 5 s | wait for a closing client that neither answers the Close nor reads |
 | `ServerOptions::$readChunk` | 64 KiB | bytes read per client per round |
 
 Sizes must be at least 1 (1860) and timeouts zero or more (1861).

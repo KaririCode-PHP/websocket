@@ -21,10 +21,13 @@ namespace KaririCode\WebSocket\Core\Server;
  *
  * Example:
  *
- *     $client = Silently::run(static fn(): mixed => stream_socket_accept($server, 0));
- *     if ($client === false) {
- *         return;   // another worker took it, or the client left
- *     }
+ * ```php
+ * use KaririCode\WebSocket\Core\Server\Silently;
+ *
+ * $handle = Silently::run(static fn (): mixed => fopen('/no/such/file', 'r'));
+ *
+ * assert($handle === false);   // no warning: the caller acts on the return value
+ * ```
  *
  * References: PHP manual, set_error_handler(); KaririCode Spec V4.3.3
  * §29.2.

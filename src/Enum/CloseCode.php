@@ -22,9 +22,13 @@ namespace KaririCode\WebSocket\Enum;
  *
  * Example:
  *
- *     CloseCode::isValid(4001);                    // true: application range
- *     CloseCode::isValid(1005);                    // false: never on the wire
- *     CloseCode::MessageTooBig->reason();          // "Message Too Big"
+ * ```php
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ *
+ * assert(CloseCode::isValid(4001));    // application range
+ * assert(!CloseCode::isValid(1005));   // never on the wire
+ * assert(CloseCode::MessageTooBig->reason() === 'Message Too Big');
+ * ```
  *
  * References: RFC 6455 §7.4.1, §7.4.2, §11.7; IANA WebSocket Close Code
  * Number Registry.

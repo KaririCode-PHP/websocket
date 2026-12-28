@@ -29,7 +29,18 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new ServerOptions(closeTimeout: -1.0);   // InvalidTimeoutException WS_1861
+ * ```php
+ * use KaririCode\WebSocket\Core\Server\ServerOptions;
+ * use KaririCode\WebSocket\Exception\InvalidTimeoutException;
+ *
+ * try {
+ *     new ServerOptions(closeTimeout: -1.0);
+ * } catch (InvalidTimeoutException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->timeout === 'closeTimeout');
+ * ```
  *
  * References: ADR-004; KaririCode Specification 4.8.1 §8.4; ADR-003,
  * ADR-008.

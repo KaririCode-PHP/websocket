@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Tests\Unit\Core\Server;
 
+use KaririCode\Contract\Exception\ClientSafe;
+use KaririCode\Contract\Exception\PermissionDenied;
 use KaririCode\WebSocket\Contract\Connection;
 use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
 use KaririCode\WebSocket\Core\Message\Message;
@@ -16,6 +18,7 @@ use KaririCode\WebSocket\Exception\WsCode;
 use KaririCode\WebSocket\Tests\Support\Client;
 use KaririCode\WebSocket\Tests\Support\RecordingHandler;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -112,6 +115,7 @@ final class WebSocketServerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aClientThatIgnoresTheServersCloseIsDroppedAfterTheCloseTimeout(): void
     {
         $handler = new RecordingHandler(onMessage: static function (Connection $connection): void {
@@ -131,6 +135,53 @@ final class WebSocketServerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function aClientThatStopsReadingBeforeTheCloseIsDroppedAfterTheCloseTimeout(): void
+    {
+        $handler = new RecordingHandler(onMessage: static function (Connection $connection): void {
+            $connection->send(Message::binary(str_repeat('x', 12_000_000)));
+            $connection->close(CloseCode::PolicyViolation, 'bye');
+        });
+        $server = $this->server($handler, options: new ServerOptions(selectTimeout: 0.01, closeTimeout: 0.3));
+        $client = $this->opened($server);
+
+        fwrite($client, Client::text('x'));   // and then reads nothing
+        $this->tickUntil($server, static fn(): bool => $handler->closes !== []);
+
+        self::assertSame([[1006, '']], $handler->closes);
+        self::assertCount(0, $server->connections());
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aFaultWhoseTextCannotBeReadEndsOnlyItsOwnConnection(): void
+    {
+        $handler = new RecordingHandler(onMessage: static function (Connection $connection, Message $message): void {
+            if ($message->payload === 'fail') {
+                throw new class ('members only') extends \RuntimeException implements ClientSafe, PermissionDenied {
+                    #[\Override]
+                    public function clientMessage(): string
+                    {
+                        throw new \LogicException('no translation');
+                    }
+                };
+            }
+
+            $connection->send(Message::text('echo: ' . $message->payload));
+        });
+        $server = $this->server($handler);
+        $other = $this->opened($server);
+        $failing = $this->opened($server);
+
+        fwrite($failing, Client::text('fail'));
+        self::assertSame("\x88\x10\x03\xF3Internal Error", $this->readBytes($server, $failing, 18));
+
+        fwrite($other, Client::text('hi'));
+        self::assertSame("\x81\x08echo: hi", $this->readBytes($server, $other, 10), 'the loop still serves the other client');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function aRefusedHandshakeGetsItsStatusAndTheSocketCloses(): void
     {
         $server = $this->server(new RecordingHandler(), new HandshakeNegotiator(allowedOrigins: ['https://other.example']));
@@ -143,6 +194,7 @@ final class WebSocketServerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aClientThatStopsReadingIsDroppedAtTheOutputLimit(): void
     {
         $handler = new RecordingHandler(onOpen: static function (Connection $connection): void {
@@ -197,6 +249,65 @@ final class WebSocketServerTest extends TestCase
 
         self::assertSame([[1006, '']], $handler->closes);
         self::assertCount(1, $server->connections());
+    }
+
+    /** A loop of the application that calls tick() once for each of its events keeps a client that reads at full speed. */
+    #[Test]
+    public function oneRoundPerEventKeepsAFastReader(): void
+    {
+        $server = $this->server(new RecordingHandler());
+        $client = $this->opened($server);
+        $message = Message::binary(str_repeat('x', 1_000_000));
+
+        for ($event = 0; $event < 40; ++$event) {
+            $server->connections()->broadcast($message);
+            $server->tick();
+            self::assertSame(1_000_010, strlen((string) stream_get_contents($client, 1_000_010)), 'the client reads at full speed');
+        }
+
+        self::assertCount(1, $server->connections());
+    }
+
+    /** A socket that is filled to the last byte takes nothing for a long time, so a slow reader would look like one that stopped. */
+    #[Test]
+    public function aSteadySlowReaderIsKeptWhileTheConnectionCloses(): void
+    {
+        $handler = new RecordingHandler(onMessage: static function (Connection $connection): void {
+            $connection->send(Message::binary(str_repeat('x', 12_000_000)));
+            $connection->close();
+        });
+        $server = $this->server($handler, options: new ServerOptions(selectTimeout: 0.01, closeTimeout: 1.0));
+        $client = $this->opened($server);
+
+        fwrite($client, Client::text('x'));
+        $start = microtime(true);
+        $read = 0;
+
+        while (($elapsed = microtime(true) - $start) < 2.5) {
+            $server->tick();
+
+            if ($read < $elapsed * 600_000) {   // 600 KB per second
+                $read += strlen((string) fread($client, 8192));
+            }
+        }
+
+        self::assertSame([], $handler->closes);
+    }
+
+    #[Test]
+    public function aLargeMessageReachesTheClientWhole(): void
+    {
+        $payload = random_bytes(3_000_000);
+        $server = $this->server(new RecordingHandler(onMessage: static function (Connection $connection) use ($payload): void {
+            $connection->send(Message::binary($payload));
+        }));
+        $client = $this->opened($server);
+
+        fwrite($client, Client::text('download'));
+        $received = $this->readBytes($server, $client, 3_000_010);
+
+        self::assertSame("\x82\x7F" . pack('J', 3_000_000), substr($received, 0, 10));
+        self::assertSame(hash('sha256', $payload), hash('sha256', substr($received, 10)));
     }
 
     #[Test]
@@ -257,6 +368,37 @@ final class WebSocketServerTest extends TestCase
         self::assertCount(0, $server->connections());
         self::assertSame([[1001, 'Going Away'], [1001, 'Going Away']], $handler->closes);
         self::assertSame("\x81\x02ab\x88\x0C\x03\xE9Going Away", fread($second, 64), 'the pending echo, then Going Away');
+    }
+
+    #[Test]
+    public function stopFromOnCloseClosesEveryClientOnce(): void
+    {
+        [$server, $handler] = $this->stoppedByOnClose();
+        $clients = [$this->opened($server), $this->opened($server), $this->opened($server)];
+        array_values($server->connections()->all())[0]->close();
+
+        $this->tickUntil($server, static fn(): bool => $handler->closes !== []);   // the close timeout drops the first client
+
+        self::assertSame([[1006, ''], [1001, 'Going Away'], [1001, 'Going Away']], $handler->closes);
+        self::assertCount(0, $server->connections());
+        self::assertNull($server->address());
+        self::assertSame("\x88\x0C\x03\xE9Going Away", fread($clients[2], 64));
+    }
+
+    #[Test]
+    public function stopFromOnCloseInsideStopClosesEveryClientOnce(): void
+    {
+        [$server, $handler] = $this->stoppedByOnClose();
+        $clients = [$this->opened($server), $this->opened($server)];
+
+        $server->stop();
+
+        self::assertSame([[1001, 'Going Away'], [1001, 'Going Away']], $handler->closes);
+        self::assertCount(0, $server->connections());
+
+        foreach ($clients as $client) {
+            self::assertSame("\x88\x0C\x03\xE9Going Away", fread($client, 64));
+        }
     }
 
     #[Test]
@@ -339,6 +481,28 @@ final class WebSocketServerTest extends TestCase
 
         self::assertCount(0, $server->connections());
         self::assertFalse($server->isRunning());
+    }
+
+    /**
+     * A server whose handler calls stop() each time a connection ends.
+     *
+     * @return array{WebSocketServer, RecordingHandler}
+     */
+    private function stoppedByOnClose(): array
+    {
+        /** @var \ArrayObject<string, WebSocketServer> $holder */
+        $holder = new \ArrayObject();
+        $handler = new RecordingHandler(onClose: static function () use ($holder): void {
+            $server = $holder->offsetGet('server');
+
+            if ($server instanceof WebSocketServer) {
+                $server->stop();
+            }
+        });
+        $server = $this->server($handler, options: new ServerOptions(selectTimeout: 0.01, closeTimeout: 0.02));
+        $holder['server'] = $server;
+
+        return [$server, $handler];
     }
 
     private function server(RecordingHandler $handler, HandshakeNegotiator $negotiator = new HandshakeNegotiator(), ServerOptions $options = new ServerOptions(selectTimeout: 0.01)): WebSocketServer

@@ -30,7 +30,20 @@ use KaririCode\WebSocket\Enum\CloseCode;
  *
  * Example:
  *
- *     $parser->parse($frameOf2MiB);   // the 1 MiB default: FrameTooLargeException WS_1805
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\FrameParser;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ * use KaririCode\WebSocket\Exception\FrameTooLargeException;
+ *
+ * $parser = new FrameParser();
+ * try {
+ *     $parser->parse("\x82\xFF\x00\x00\x00\x00\x00\x20\x00\x00");   // announces 2 MiB
+ * } catch (FrameTooLargeException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->closeCode === CloseCode::MessageTooBig);
+ * ```
  *
  * References: RFC 6455 §7.4.1; ADR-001; KaririCode Specification 4.8.1
  * §8.4; ADR-003, ADR-008.

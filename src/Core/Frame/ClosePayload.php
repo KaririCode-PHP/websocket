@@ -28,8 +28,16 @@ use KaririCode\WebSocket\Exception\InvalidCloseReasonException;
  *
  * Example:
  *
- *     $close = ClosePayload::parse($frame->payload);
- *     $close->status();  // 1000, or 1005 when the client sent no code
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\ClosePayload;
+ * use KaririCode\WebSocket\Enum\CloseCode;
+ *
+ * $close = ClosePayload::parse("\x03\xE9bye");
+ * assert($close->status() === 1001 && $close->reason === 'bye');
+ *
+ * // An empty payload: the client sent no code.
+ * assert(ClosePayload::parse('')->status() === CloseCode::NoStatusReceived->value);
+ * ```
  *
  * References: RFC 6455 §5.5.1, §7.1.5, §7.1.6, §7.4.1, §7.4.2; ADR-001.
  *

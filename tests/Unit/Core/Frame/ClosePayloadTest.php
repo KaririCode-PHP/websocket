@@ -13,6 +13,7 @@ use KaririCode\WebSocket\Exception\InvalidCloseReasonException;
 use KaririCode\WebSocket\Exception\WsCode;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -64,6 +65,7 @@ final class ClosePayloadTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('invalidCodes')]
     public function aCodeAPeerMayNotSendIsAProtocolError(int $code): void
     {
@@ -71,12 +73,14 @@ final class ClosePayloadTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aOneBytePayloadIsAProtocolError(): void
     {
         self::assertFails(WsCode::InvalidClosePayload, CloseCode::ProtocolError, "\x03");
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aReasonThatIsNotUtf8IsInvalidPayload(): void
     {
         self::assertFails(WsCode::InvalidCloseReason, CloseCode::InvalidPayload, "\x03\xE8\xCE\xBA\xE1\xBD\xB9\xCF\x83\xCE\xBC\xCE\xB5\xED\xA0\x80edited");

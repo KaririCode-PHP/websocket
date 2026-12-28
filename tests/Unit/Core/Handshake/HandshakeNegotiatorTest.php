@@ -25,6 +25,7 @@ use KaririCode\WebSocket\Exception\WsCode;
 use KaririCode\WebSocket\Tests\Support\Client;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -56,7 +57,7 @@ final class HandshakeNegotiatorTest extends TestCase
 
         self::assertSame("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " . Client::ACCEPT . "\r\n\r\n", $response->head);
         self::assertNull($response->subprotocol);
-        self::assertSame(Client::ACCEPT, HandshakeNegotiator::acceptKey(Client::KEY));
+        self::assertSame(Client::ACCEPT, HandshakeNegotiator::acceptKey(Client::key()));
     }
 
     #[Test]
@@ -138,6 +139,7 @@ final class HandshakeNegotiatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aHeadAboveTheLimitIsRefusedWithOrWithoutItsEnd(): void
     {
         $negotiator = new HandshakeNegotiator(maxRequestSize: 64);
@@ -190,12 +192,13 @@ final class HandshakeNegotiatorTest extends TestCase
         yield 'no blank line' => ["GET / HTTP/1.1\r\nHost: a\r\n", WsCode::MalformedHeader, 400];
         yield 'blank line inside' => ["GET / HTTP/1.1\r\nHost: a\r\n\r\nX: y\r\n\r\n", WsCode::MalformedHeader, 400];
         yield 'two Host fields' => ["GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n", WsCode::DuplicateHeader, 400];
-        yield 'two keys' => [str_replace("\r\n\r\n", "\r\nSec-WebSocket-Key: " . Client::KEY . "\r\n\r\n", Client::handshake()), WsCode::DuplicateHeader, 400];
+        yield 'two keys' => [str_replace("\r\n\r\n", "\r\nSec-WebSocket-Key: " . Client::key() . "\r\n\r\n", Client::handshake()), WsCode::DuplicateHeader, 400];
         yield 'two versions' => [str_replace("\r\n\r\n", "\r\nsec-websocket-version: 13\r\n\r\n", Client::handshake()), WsCode::DuplicateHeader, 400];
         yield 'two origins' => [str_replace("\r\n\r\n", "\r\nOrigin: https://evil.example\r\n\r\n", Client::handshake()), WsCode::DuplicateHeader, 400];
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('malformedRequests')]
     public function aMalformedRequestIsRefused(string $head, WsCode $code, int $status): void
     {
@@ -227,6 +230,7 @@ final class HandshakeNegotiatorTest extends TestCase
      * @param array<string, string|null> $headers
      */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('invalidHandshakes')]
     public function anInvalidHandshakeIsRefused(array $headers, WsCode $code, int $status): void
     {
@@ -237,6 +241,7 @@ final class HandshakeNegotiatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theOriginAllowListIsEnforced(): void
     {
         $negotiator = new HandshakeNegotiator(allowedOrigins: ['https://App.Example.com', 'http://localhost:8080']);

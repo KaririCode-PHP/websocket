@@ -22,9 +22,15 @@ namespace KaririCode\WebSocket\Core\Handshake;
  *
  * Example:
  *
- *     $request = $connection->request();
- *     parse_str($request->query(), $query);
- *     $cookie = $request->header('cookie');   // "session=…" or null
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ *
+ * $request = new HandshakeRequest('/chat?token=abc123', ['cookie' => ['session=9f2']]);
+ *
+ * parse_str($request->query(), $query);
+ * assert($request->path() === '/chat' && $query['token'] === 'abc123');
+ * assert($request->header('cookie') === 'session=9f2');
+ * ```
  *
  * References: RFC 6455 §4.1, §4.2.1; RFC 9112 §3.2 (origin-form); RFC
  * 9110 §5.3 (combined field values); ADR-005.

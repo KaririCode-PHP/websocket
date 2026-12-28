@@ -28,7 +28,25 @@ use KaririCode\Exception\ProtocolException;
  *
  * Example:
  *
- *     $negotiator->negotiate($requestWithoutHost);   // MissingHostException WS_1825
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeRequest;
+ * use KaririCode\WebSocket\Exception\MissingHostException;
+ *
+ * $negotiator = new HandshakeNegotiator();
+ * $request = new HandshakeRequest('/chat', [
+ *     'upgrade' => ['websocket'], 'connection' => ['Upgrade'],
+ *     'sec-websocket-version' => ['13'],
+ *     'sec-websocket-key' => [base64_encode('the sample nonce')],
+ * ]);
+ * try {
+ *     $negotiator->negotiate($request);
+ * } catch (MissingHostException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->status === 400);
+ * ```
  *
  * References: RFC 6455 §4.2.1; ADR-005; KaririCode Specification 4.8.1
  * §8.4; ADR-003, ADR-008.

@@ -38,10 +38,17 @@ use KaririCode\WebSocket\Exception\UnexpectedContinuationException;
  *
  * Example:
  *
- *     $message = $assembler->feed($frame);   // null until the final fragment
- *     if ($message !== null) {
- *         $handler->onMessage($connection, $message);
- *     }
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Core\Frame\MessageAssembler;
+ *
+ * $assembler = new MessageAssembler(maxMessageSize: 1024);
+ *
+ * assert($assembler->feed(Frame::text('order ', fin: false)) === null);
+ * $message = $assembler->feed(Frame::continuation('42'));
+ *
+ * assert($message?->payload === 'order 42' && $message->isText());
+ * ```
  *
  * References: RFC 6455 §5.4 (fragmentation), §5.6 (data frames), §8.1
  * (UTF-8), §10.4 (limits); ADR-001.

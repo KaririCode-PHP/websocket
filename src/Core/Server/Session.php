@@ -22,8 +22,8 @@ use KaririCode\WebSocket\Exception\HandshakeException;
 
 /**
  * The protocol of one client socket, without the socket: bytes in through
- * receive(), bytes out through pending() and written(). It runs the
- * opening handshake (a refusal gets a fixed HTTP response and the socket
+ * receive(), bytes out through pending() or chunk(), and written(). It runs
+ * the opening handshake (a refusal gets a fixed HTTP response and the socket
  * closes), then the frames: pings get pongs, pongs are ignored, a Close is
  * echoed and the server closes first (RFC 6455 §7.1.1), data frames become
  * messages, and a protocol error sends a Close with its code before the
@@ -35,7 +35,12 @@ use KaririCode\WebSocket\Exception\HandshakeException;
  * (ADR-007): a fault the client can act on travels as a message
  * (Message::failure()) and the connection stays open; Unauthenticated
  * closes with 1008, Runtime with 1013, and any other fault of the server,
- * or a failure of this package that the handler caused, with 1011.
+ * or a failure of this package that the handler caused, with 1011. When the
+ * exception's own text for the client cannot be read, onError hears that
+ * second error too, and the connection closes with 1011. An exception from
+ * onOpen always ends the connection: where the category is answered with a
+ * message, a Close 1008 follows it, and nothing the client sends reaches
+ * onMessage.
  *
  * ARFA 1.3: P2 (bytes → frames → messages → handler, and back). Spec
  * V4.3.3: final; the per-connection state lives here, the I/O in
@@ -52,9 +57,38 @@ use KaririCode\WebSocket\Exception\HandshakeException;
  *
  * Example:
  *
- *     $session->receive(fread($socket, 65536));
- *     $written = fwrite($socket, $session->pending());
- *     $session->written($written);
+ * ```php
+ * use KaririCode\WebSocket\Contract\Connection;
+ * use KaririCode\WebSocket\Contract\MessageHandler;
+ * use KaririCode\WebSocket\Core\Connection\ConnectionPool;
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Core\Message\Message;
+ * use KaririCode\WebSocket\Core\Server\ServerContext;
+ * use KaririCode\WebSocket\Core\Server\ServerOptions;
+ * use KaririCode\WebSocket\Core\Server\Session;
+ *
+ * $handler = new class implements MessageHandler {
+ *     public function onOpen(Connection $connection): void
+ *     {
+ *         $connection->send(Message::text('welcome'));
+ *     }
+ *     public function onMessage(Connection $connection, Message $message): void {}
+ *     public function onClose(Connection $connection, int $code, string $reason): void {}
+ *     public function onError(Connection $connection, Throwable $error): void {}
+ * };
+ * $context = new ServerContext($handler, new HandshakeNegotiator(), new ConnectionPool(), new ServerOptions());
+ * $session = new Session('203.0.113.9:51234', $context);
+ *
+ * $head = "GET /chat HTTP/1.1\r\nHost: shop.example.com\r\nUpgrade: websocket\r\n"
+ *     . "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+ *     . "Sec-WebSocket-Key: " . base64_encode('the sample nonce') . "\r\n\r\n";
+ * $session->receive($head);   // the bytes a socket would have read
+ *
+ * $output = $session->pending();   // the bytes to write back
+ * assert(str_starts_with($output, 'HTTP/1.1 101') && str_ends_with($output, 'welcome'));
+ * $session->written(strlen($output));
+ * assert($session->pending() === '');
+ * ```
  *
  * References: RFC 6455 §4.2, §5.4, §5.5, §7.1.1–§7.1.7, §7.4.1; ADR-002,
  * ADR-004, ADR-007; KaririCode Specification ADR-001 (decision 5).
@@ -72,6 +106,9 @@ final class Session
 
     private string $output = '';
 
+    /** The bytes of $output the socket has taken; written() cuts them off in large pieces. */
+    private int $sent = 0;
+
     private ?WebSocketConnection $connection = null;
 
     /** The socket closes once the output is written. */
@@ -79,7 +116,8 @@ final class Session
 
     private bool $reported = false;
 
-    private ?float $closingSince = null;
+    /** When tick() first saw the current wait for a client that is closing: for its Close, or for it to take the output. */
+    private ?float $waitingSince = null;
 
     private readonly FrameParser $parser;
 
@@ -115,34 +153,79 @@ final class Session
         $this->frames($this->connection);
     }
 
-    /** The bytes waiting for the socket, the connection's outbox included. */
+    /**
+     * The bytes waiting for the socket, the connection's outbox included.
+     * After a partial write this copies the rest: a loop that writes a large
+     * output in many steps takes chunk() instead.
+     */
     public function pending(): string
     {
-        $this->output .= $this->connection?->takeOutput() ?? '';
+        $this->collect();
+        $this->cut();
 
         return $this->output;
     }
 
+    /** How many bytes wait for the socket, the connection's outbox included. */
+    public function unsent(): int
+    {
+        $this->collect();
+
+        return strlen($this->output) - $this->sent;
+    }
+
+    /** The first bytes that wait for the socket, at most $limit; they stay until written() says they left. */
+    public function chunk(int $limit): string
+    {
+        $this->collect();
+
+        return substr($this->output, $this->sent, $limit);
+    }
+
     public function written(int $bytes): void
     {
-        $this->output = substr($this->output, $bytes);
+        $this->sent += $bytes;
+
+        // Cutting only when at least half has left copies each byte once on average; a cut per write was quadratic.
+        if ($this->sent * 2 >= strlen($this->output)) {
+            $this->cut();
+        }
+
+        if ($bytes > 0) {
+            $this->waitingSince = null;   // the client still reads: tick() starts a new wait
+        }
     }
 
     /** True when the socket should close now: the session is over and its output is written. */
     public function isDone(): bool
     {
-        return $this->finished && $this->pending() === '';
+        return $this->finished && $this->unsent() === 0;
     }
 
-    /** Gives up on a client that does not answer the server's Close within $timeout seconds. */
+    /**
+     * Gives up on a client that is closing and, for $timeout seconds,
+     * neither answers the server's Close nor takes any output. The output
+     * always gets one round to be written; with a timeout of zero, the first
+     * round in which the socket takes nothing drops the rest.
+     */
     public function tick(float $now, float $timeout): void
     {
-        if ($this->finished || $this->connection?->state() !== ConnectionState::Closing) {
+        if (!$this->finished && $this->connection?->state() !== ConnectionState::Closing) {
             return;
         }
 
-        $this->closingSince ??= $now;
-        $this->finished = $now - $this->closingSince >= $timeout;
+        $offered = $this->waitingSince !== null;
+        $this->waitingSince ??= $now;
+
+        if ($now - $this->waitingSince < $timeout) {
+            return;
+        }
+
+        $this->finished = true;
+
+        if ($offered) {
+            $this->discardOutput();
+        }
     }
 
     /** Queues a Close with $code for an open connection and ends the session (server shutdown). */
@@ -157,9 +240,27 @@ final class Session
     public function end(): void
     {
         $this->finished = true;
-        $this->output = '';
+        $this->discardOutput();
         $this->connection?->markClosed();
         $this->report(CloseCode::AbnormalClosure->value, '');
+    }
+
+    private function collect(): void
+    {
+        $this->output .= $this->connection?->takeOutput() ?? '';
+    }
+
+    private function cut(): void
+    {
+        $this->output = substr($this->output, $this->sent);
+        $this->sent = 0;
+    }
+
+    private function discardOutput(): void
+    {
+        $this->connection?->takeOutput();
+        $this->output = '';
+        $this->sent = 0;
     }
 
     private function handshake(): void
@@ -187,9 +288,7 @@ final class Session
         $connection = new WebSocketConnection(id: bin2hex(random_bytes(8)), remoteAddress: $this->remoteAddress, request: $request, subprotocol: $response->subprotocol);
         $this->connection = $connection;
         $this->context->pool->add($connection);
-        $this->deliver($connection, function () use ($connection): void {
-            $this->context->handler->onOpen($connection);
-        });
+        $this->open($connection);
         $this->frames($connection);
     }
 
@@ -245,9 +344,7 @@ final class Session
         }
 
         if ($message !== null) {
-            $this->deliver($connection, function () use ($connection, $message): void {
-                $this->context->handler->onMessage($connection, $message);
-            });
+            $this->deliver($connection, $message);
         }
     }
 
@@ -276,30 +373,58 @@ final class Session
     }
 
     /**
-     * Runs a handler callback; an exception from it goes to onError, then is
-     * answered by its category. onError may close the connection itself, and
-     * then no message follows.
-     *
-     * @param \Closure(): void $callback
+     * A connection whose onOpen failed was never opened for the application,
+     * so it ends whatever the category: 1008 follows an answer that left it
+     * open, and close() changes nothing on a connection that is closing.
      */
-    private function deliver(WebSocketConnection $connection, \Closure $callback): void
+    private function open(WebSocketConnection $connection): void
     {
         try {
-            $callback();
+            $this->context->handler->onOpen($connection);
         } catch (\Throwable $e) {
-            $this->notify($connection, $e);
+            $this->answer($connection, $e);
+            $connection->close(CloseCode::PolicyViolation, CloseCode::PolicyViolation->reason());
+        }
+    }
+
+    private function deliver(WebSocketConnection $connection, Message $message): void
+    {
+        try {
+            $this->context->handler->onMessage($connection, $message);
+        } catch (\Throwable $e) {
             $this->answer($connection, $e);
         }
     }
 
+    /**
+     * Gives an exception from a handler to onError, then answers it by its
+     * category. onError may close the connection itself, and then no message
+     * follows.
+     */
     private function answer(WebSocketConnection $connection, \Throwable $error): void
     {
+        $this->notify($connection, $error);
         $close = self::closeCodeFor($error);
 
         if ($close !== null) {
             $connection->close($close, $close->reason());
         } elseif ($connection->state() === ConnectionState::Open) {
+            $this->explain($connection, $error);
+        }
+    }
+
+    /**
+     * Sends the text of $error to the client. That text comes from the
+     * exception's own code (ClientSafe::clientMessage()): when it throws, no
+     * answer is left to give, and only this connection ends, with 1011.
+     */
+    private function explain(WebSocketConnection $connection, \Throwable $error): void
+    {
+        try {
             $connection->send(Message::failure(Failure::of($error)));
+        } catch (\Throwable $e) {
+            $this->notify($connection, $e);
+            $connection->close(CloseCode::InternalError, CloseCode::InternalError->reason());
         }
     }
 

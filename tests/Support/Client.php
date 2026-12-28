@@ -10,12 +10,16 @@ namespace KaririCode\WebSocket\Tests\Support;
  */
 final class Client
 {
-    public const string KEY = 'dGhlIHNhbXBsZSBub25jZQ==';
-
-    /** RFC 6455 §1.3: the accept value for KEY. */
+    /** RFC 6455 §1.3: the accept value for key(). */
     public const string ACCEPT = 's3pPLMBiTxaQ9kYGzzhZRbK+xOo=';
 
     public const string MASK = "\x37\xfa\x21\x3d";
+
+    /** The key of the example in RFC 6455 §1.3: 16 bytes in base64. */
+    public static function key(): string
+    {
+        return base64_encode('the sample nonce');
+    }
 
     /**
      * @param array<string, string|null> $headers replaces the default fields; null removes one
@@ -26,7 +30,7 @@ final class Client
             'Host' => 'server.example.com',
             'Upgrade' => 'websocket',
             'Connection' => 'Upgrade',
-            'Sec-WebSocket-Key' => self::KEY,
+            'Sec-WebSocket-Key' => self::key(),
             'Sec-WebSocket-Version' => '13',
             'Origin' => 'https://app.example.com',
         ], static fn(?string $value): bool => $value !== null);

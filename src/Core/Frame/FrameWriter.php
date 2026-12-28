@@ -21,8 +21,14 @@ namespace KaririCode\WebSocket\Core\Frame;
  *
  * Example:
  *
- *     $bytes = (new FrameWriter())->write(Frame::text('{"event":"update"}'));
- *     // "\x81\x12{\"event\":\"update\"}"
+ * ```php
+ * use KaririCode\WebSocket\Core\Frame\Frame;
+ * use KaririCode\WebSocket\Core\Frame\FrameWriter;
+ *
+ * $bytes = (new FrameWriter())->write(Frame::text('{"total":990}'));
+ *
+ * assert($bytes === "\x81\x0D" . '{"total":990}');   // FIN + text, 13 bytes, no mask
+ * ```
  *
  * References: RFC 6455 §5.1, §5.2; ADR-001.
  *

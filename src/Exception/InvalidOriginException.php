@@ -30,7 +30,18 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new HandshakeNegotiator(allowedOrigins: ['example.com']);   // InvalidOriginException WS_1862
+ * ```php
+ * use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+ * use KaririCode\WebSocket\Exception\InvalidOriginException;
+ *
+ * try {
+ *     new HandshakeNegotiator(allowedOrigins: ['example.com']);
+ * } catch (InvalidOriginException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->origin === 'example.com');
+ * ```
  *
  * References: ADR-005; KaririCode Specification 4.8.1 §8.4; ADR-003,
  * ADR-008.

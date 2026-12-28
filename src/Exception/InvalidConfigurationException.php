@@ -28,7 +28,19 @@ namespace KaririCode\WebSocket\Exception;
  *
  * Example:
  *
- *     try { $options = new ServerOptions(maxMessageSize: 0); } catch (InvalidConfigurationException $e) { exit(78); }
+ * ```php
+ * use KaririCode\WebSocket\Core\Server\ServerOptions;
+ * use KaririCode\WebSocket\Exception\InvalidConfigurationException;
+ * use KaririCode\WebSocket\Exception\WsCode;
+ *
+ * try {
+ *     new ServerOptions(maxMessageSize: 0);
+ * } catch (InvalidConfigurationException $e) {
+ *     $refused = $e;
+ * }
+ * assert(isset($refused));
+ * assert($refused->errorCode === WsCode::NonPositiveLimit);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-003, ADR-008.
  *
