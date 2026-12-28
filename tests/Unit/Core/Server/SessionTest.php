@@ -31,6 +31,7 @@ use KaririCode\WebSocket\Tests\Support\Client;
 use KaririCode\WebSocket\Tests\Support\RecordingHandler;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -83,6 +84,7 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRefusedHandshakeGetsAFixedResponseAndNoConnection(): void
     {
         $handler = new RecordingHandler();
@@ -232,6 +234,7 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aClientThatNeverAnswersIsDroppedAfterTheTimeout(): void
     {
         $handler = new RecordingHandler(onOpen: static function (Connection $connection): void {
@@ -314,6 +317,7 @@ final class SessionTest extends TestCase
     // ── Failures ─────────────────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function aProtocolErrorClosesWithItsCode(): void
     {
         $cases = [
@@ -341,6 +345,7 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anExceptionFromTheHandlerClosesWith1011(): void
     {
         $failure = new \RuntimeException('database down');
@@ -358,6 +363,7 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aContainerFailureFromTheHandlerClosesWith1011(): void
     {
         $failure = new class ('the service could not be built') extends \RuntimeException implements ContainerFailure {};
@@ -373,6 +379,7 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anExceptionFromOnOpenClosesWith1011(): void
     {
         $handler = new RecordingHandler(onOpen: static function (): void {
@@ -464,6 +471,7 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('failuresOfTheConnection')]
     public function aFailureOfTheConnectionClosesItWithTheCodeOfItsCategory(\Throwable $failure, string $close): void
     {
@@ -547,6 +555,7 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function exceptionsFromOnErrorAndOnCloseDoNotEscape(): void
     {
         $handler = new RecordingHandler(failOnError: true, failOnClose: true);

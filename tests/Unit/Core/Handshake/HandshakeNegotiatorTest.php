@@ -25,6 +25,7 @@ use KaririCode\WebSocket\Exception\WsCode;
 use KaririCode\WebSocket\Tests\Support\Client;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -138,6 +139,7 @@ final class HandshakeNegotiatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aHeadAboveTheLimitIsRefusedWithOrWithoutItsEnd(): void
     {
         $negotiator = new HandshakeNegotiator(maxRequestSize: 64);
@@ -196,6 +198,7 @@ final class HandshakeNegotiatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('malformedRequests')]
     public function aMalformedRequestIsRefused(string $head, WsCode $code, int $status): void
     {
@@ -227,6 +230,7 @@ final class HandshakeNegotiatorTest extends TestCase
      * @param array<string, string|null> $headers
      */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('invalidHandshakes')]
     public function anInvalidHandshakeIsRefused(array $headers, WsCode $code, int $status): void
     {
@@ -237,6 +241,7 @@ final class HandshakeNegotiatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theOriginAllowListIsEnforced(): void
     {
         $negotiator = new HandshakeNegotiator(allowedOrigins: ['https://App.Example.com', 'http://localhost:8080']);

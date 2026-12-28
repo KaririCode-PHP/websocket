@@ -13,6 +13,7 @@ use KaririCode\WebSocket\Exception\InvalidConfigurationException;
 use KaririCode\WebSocket\Exception\InvalidMessageException;
 use KaririCode\WebSocket\Exception\WsCode;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -68,12 +69,14 @@ final class MessageAssemblerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aContinuationWithoutMessageIsAProtocolError(): void
     {
         self::assertFails(WsCode::UnexpectedContinuation, CloseCode::ProtocolError, new MessageAssembler(), Frame::continuation('x'));
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aNewMessageInsideAnotherIsAProtocolError(): void
     {
         $assembler = new MessageAssembler();
@@ -83,6 +86,7 @@ final class MessageAssemblerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theLimitCountsEveryFragment(): void
     {
         $assembler = new MessageAssembler(maxMessageSize: 10);
@@ -95,6 +99,7 @@ final class MessageAssemblerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function textThatIsNotUtf8IsInvalidPayload(): void
     {
         $assembler = new MessageAssembler();

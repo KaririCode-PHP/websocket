@@ -22,6 +22,7 @@ use KaririCode\WebSocket\Exception\WsCode;
 use KaririCode\WebSocket\Tests\Support\Client;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -195,6 +196,7 @@ final class FrameParserTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('violations')]
     public function aBrokenRuleFailsWithItsCodeAndCloseCode(string $bytes, WsCode $code, CloseCode $closeCode): void
     {
@@ -208,6 +210,7 @@ final class FrameParserTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('violations')]
     public function aBrokenRuleIsFoundAtAnOffset(string $bytes, WsCode $code, CloseCode $closeCode): void
     {
@@ -240,6 +243,7 @@ final class FrameParserTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theLimitIsEnforcedBeforeThePayloadArrives(): void
     {
         $parser = new FrameParser(maxPayloadSize: 100);

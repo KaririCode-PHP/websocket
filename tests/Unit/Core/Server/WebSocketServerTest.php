@@ -16,6 +16,7 @@ use KaririCode\WebSocket\Exception\WsCode;
 use KaririCode\WebSocket\Tests\Support\Client;
 use KaririCode\WebSocket\Tests\Support\RecordingHandler;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -112,6 +113,7 @@ final class WebSocketServerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aClientThatIgnoresTheServersCloseIsDroppedAfterTheCloseTimeout(): void
     {
         $handler = new RecordingHandler(onMessage: static function (Connection $connection): void {
@@ -131,6 +133,7 @@ final class WebSocketServerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRefusedHandshakeGetsItsStatusAndTheSocketCloses(): void
     {
         $server = $this->server(new RecordingHandler(), new HandshakeNegotiator(allowedOrigins: ['https://other.example']));
@@ -143,6 +146,7 @@ final class WebSocketServerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aClientThatStopsReadingIsDroppedAtTheOutputLimit(): void
     {
         $handler = new RecordingHandler(onOpen: static function (Connection $connection): void {

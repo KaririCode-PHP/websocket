@@ -13,6 +13,8 @@ follows [Semantic Versioning](https://semver.org/).
   of 15 and all remaining locked tools and existing quality controls.
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation.
+- The tests that expect a refusal are grouped as `fail-closed`, and
+  `composer security` runs them.
 
 ### Documentation
 
