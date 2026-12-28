@@ -872,6 +872,40 @@ final class SessionTest extends TestCase
         self::assertSame($frames, $received);
     }
 
+    #[Test]
+    public function outputThatNeverRunsOutDoesNotKeepWhatWasSent(): void
+    {
+        $session = $this->opened(new RecordingHandler(onMessage: static function (Connection $connection): void {
+            $connection->send(Message::binary(str_repeat('x', 100_000)));
+        }));
+        $session->receive(Client::text('start'));
+        $before = memory_get_usage();
+
+        for ($round = 0; $round < 100; ++$round) {
+            $session->receive(Client::text('more'));
+            $session->written(strlen($session->chunk(100_010)));   // one frame leaves, one stays
+        }
+
+        self::assertSame(100_010, $session->unsent());
+        self::assertLessThan(2_000_000, memory_get_usage() - $before, '10 MB went through');
+    }
+
+    #[Test]
+    public function theEndGivesUpTheUnsentOutput(): void
+    {
+        $session = $this->opened(new RecordingHandler());
+        $connection = $session->connection();
+        self::assertNotNull($connection);
+        $connection->send(Message::text('in the output'));
+        self::assertSame(15, $session->unsent());
+        $connection->send(Message::text('in the outbox'));
+
+        $session->end();
+
+        self::assertSame('', $session->pending());
+        self::assertTrue($session->isDone());
+    }
+
     /**
      * A handler that authorizes in onOpen and throws PermissionDenied.
      *
