@@ -44,7 +44,7 @@ client in one process, and writes frames back.
 | Invalid UTF-8 in text messages or close reasons | refused with 1007 (1811, 1814); checked on the whole message |
 | Smuggled handshake fields: a repeated Host, Origin, Key or Version, a field without a colon, control characters | refused with 400 (1824, 1831); the request line must be exactly `GET <target> HTTP/1.1` |
 | Reflection of client data in responses or logs | refusals are fixed responses; exception messages are fixed text (E-047) |
-| A handler exception taking the server down | caught per callback: `onError`, then Close 1011 (ADR-002) |
+| A handler exception taking the server down | caught per callback: `onError`, then a message or a Close by the exception's category; any fault without a family gets Close 1011 (ADR-002, ADR-007) |
 
 Out of scope, by design:
 

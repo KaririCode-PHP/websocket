@@ -15,8 +15,8 @@ It is not a client, and it does not implement extensions
 
 Dependencies: `kariricode/exception` ^2.1 (family bases, code table, the
 classification of a failure),
-`kariricode/http` ^5.0 (TLS settings and client certificates, imported only
-by `src/Integration`), `kariricode/router` ^5.0 (imported only by
+`kariricode/http` ^6.0.1 (TLS settings and client certificates, imported only
+by `src/Integration`), `kariricode/router` ^6.0.1 (imported only by
 `src/Integration`). ext-openssl is suggested for `Integration\TlsContext`.
 
 ## 2. Types

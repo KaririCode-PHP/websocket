@@ -218,7 +218,8 @@ example through a property: `$handler->connections = $server->connections();`.
 
 `onClose` runs once per connection with the client's close code and
 reason, 1005 when the client sent none, and 1006 when the connection ended
-without a Close. An exception from `onOpen` or `onMessage` goes to
+without a Close. When the server ends the connection, after a protocol error
+or in `stop()`, it hears the server's code, such as 1002 or 1001. An exception from `onOpen` or `onMessage` goes to
 `onError`, the loop goes on, and the exception's kariricode/contract family
 decides the answer (ADR-007):
 
@@ -227,7 +228,7 @@ decides the answer (ADR-007):
 | Validation, Protocol, NotFound, PermissionDenied, Conflict, ResourceExhausted, DeadlineExceeded | a text message; the connection stays open |
 | Unauthenticated | Close 1008 |
 | Runtime | Close 1013 |
-| Configuration, ContainerFailure, any other Throwable | Close 1011 |
+| Configuration, ContainerFailure, any other Throwable, and a send on a connection that is no longer open | Close 1011 |
 
 The message is `Message::failure()`, JSON in the shape
 `{"error":{"code":"NOT_FOUND","message":"The invoice does not exist.","reason":"INV_7210"}}`;
@@ -274,7 +275,8 @@ try {
 - **One process, one thread.** Handlers run inside the loop and must return
   quickly: a slow query delays every client. A broadcast reaches the clients
   of its own process only; between several processes, the application carries
-  the message, through Redis or a queue for example.
+  the message, through Redis or a queue for example
+  ([ADR-004](docs/adr/ADR-004-event-loop.md)).
 - **Number of clients.** `stream_select()` handles descriptors below
   `FD_SETSIZE` (1024 on common Linux builds). Nothing in the package limits
   how many clients connect, or how fast: a proxy or the application does.
@@ -296,9 +298,10 @@ try {
 - **Authentication comes after the handshake.** `onOpen` runs once the
   server has accepted the upgrade, so it refuses a user by closing the
   connection, not with a 401. The handler is not told of handshakes that
-  the server refuses.
-- **Not implemented.** Extensions such as permessage-deflate, WebSocket over
-  HTTP/2 or HTTP/3, and a WebSocket client.
+  the server refuses ([ADR-005](docs/adr/ADR-005-handshake-validation.md)).
+- **Not implemented.** Extensions such as permessage-deflate
+  ([ADR-001](docs/adr/ADR-001-frame-protocol.md)), WebSocket over HTTP/2 or
+  HTTP/3, and a WebSocket client.
 
 ## Errors
 

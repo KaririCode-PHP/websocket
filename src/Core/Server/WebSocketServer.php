@@ -11,8 +11,9 @@ use KaririCode\WebSocket\Enum\CloseCode;
 use KaririCode\WebSocket\Exception\BindFailedException;
 
 /**
- * A single-process WebSocket server on non-blocking sockets and
- * stream_select(). Each round of tick() accepts new clients, feeds the
+ * Serves browsers and other WebSocket clients from one PHP process, so an
+ * application can push data to them at any moment. It runs on non-blocking
+ * sockets and stream_select(): each round of tick() accepts new clients, feeds the
  * bytes it reads to their sessions, writes as much pending output as each
  * socket takes (the rest waits for the next round, so a partial write
  * never loses a frame), and closes the sockets whose sessions are over, a
@@ -26,8 +27,10 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  * Preconditions: the handler's methods return quickly (they run inside
  * the loop). TLS terminates in front of the server (a reverse proxy), or
  * the caller builds its own loop on Integration\TlsContext; the loop
- * itself speaks plain TCP. For many thousands of connections, an event
- * loop extension or another runtime fits better than stream_select().
+ * itself speaks plain TCP. stream_select() handles descriptors below
+ * FD_SETSIZE (1024 on common Linux builds): beyond a few hundred
+ * connections per process, an event loop extension or another runtime
+ * fits better.
  *
  * Thread-safety: one process, one thread; not shareable.
  *
