@@ -194,7 +194,9 @@ $server->start('0.0.0.0', 8080);
 A browser-facing server must list its origins: without the list, any site
 can open a connection with the user's cookies. With the list, a client that
 sends no `Origin` is refused too. `listen()` and `tick()` let an application
-drive the loop itself.
+drive the loop itself. Call `tick()` continuously, not once for each of your
+events: one round writes what the sockets have room for, and a client with more
+than `maxBufferedOutput` of unsent output is disconnected.
 
 `onOpen` is the place to identify the user and to refuse one: close the
 connection there, or throw. An exception from `onOpen` always ends the
