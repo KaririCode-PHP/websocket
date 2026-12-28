@@ -287,6 +287,12 @@ try {
   the pong. A client that never finishes its handshake, or that disappears
   without closing the TCP connection, keeps its place until a write to it
   fails or a proxy ends the connection.
+  `closeTimeout` counts only while the server waits for the client's Close:
+  after a protocol error, a client that stops reading keeps its place the
+  same way.
+- **Parameter names of `onClose`.** The server passes its arguments by name,
+  so a handler keeps the names `$connection`, `$code` and `$reason`. With
+  other names the call fails, and `onError` receives the PHP error instead.
 - **Authentication comes after the handshake.** `onOpen` runs once the
   server has accepted the upgrade, so it refuses a user by closing the
   connection, not with a 401. The handler is not told of handshakes that
