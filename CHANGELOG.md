@@ -14,6 +14,13 @@ follows [Semantic Versioning](https://semver.org/).
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation.
 
+## [6.0.1] — 2026-12-20
+
+### Documentation
+
+- Route private vulnerability reports to security@kariricode.org and clarify the
+  support boundaries in `SECURITY.md`. No runtime changes.
+
 ## [6.0.0] — 2026-12-18
 
 Conformance with KaririCode Specification 4.8.1: each failure has its own
