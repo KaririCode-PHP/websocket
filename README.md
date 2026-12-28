@@ -10,13 +10,21 @@
 
 RFC 6455 WebSocket server with strict frame parsing and handshake, the closing handshake, a connection pool and routing.
 
-A single-process event loop serves the connections, and the bridge to
-[kariricode/router](https://github.com/KaririCode-PHP/router) chooses a handler
-by path. Every rule a client can break is checked, with the close code RFC 6455
-names.
+A page that must show new data without asking for it again needs a connection
+the server can write to. This library is the server side of that connection:
+it accepts browsers and any other WebSocket client, checks what they send
+against the protocol, and gives your code whole messages. With it you build a
+chat with rooms, notifications and live dashboards, progress reports of long
+jobs, or a two-way JSON or binary protocol for devices and services.
+
+It runs as one long-lived PHP CLI process on its own event loop, with no
+framework, no extension and no other service. Behind a reverse proxy it also
+serves `wss://`.
 
 ## Contents
 
+- [Overview](#overview)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -34,9 +42,78 @@ names.
 - [Changelog](#changelog)
 - [License](#license)
 
+## Overview
+
+You write one handler with four methods: a client connected, sent a message,
+left, or something failed. The server does the rest: the opening handshake,
+the frames, the answers to pings, the closing handshake and the buffering of
+slow clients. The handler never sees half a message or a frame that breaks
+the protocol.
+
+| You want to … | Use | See |
+|---|---|---|
+| answer each message of a client | a handler and the server | [Usage](#usage) |
+| push an event to every client, or to one room | the connection pool's broadcast with a filter | [Connections](#connections) |
+| serve several channels on one port, such as `/chat/{room}` | the kariricode/router bridge | [Routing](#routing) |
+| keep other sites from using your visitors' cookies | the list of allowed origins | [Usage](#usage) |
+| send field errors to the client and keep the connection open | exceptions of the kariricode/exception families | [Connections](#connections) |
+| run the protocol in an event loop you already have | a session without a socket | [Features](#features) |
+
+What stays in your application: identifying the user (from a cookie or a
+token of the handshake, in `onOpen`), limits on connections and rates, TLS or
+the proxy that terminates it, and the supervision of the process.
+[kariricode/authenticator](https://github.com/KaririCode-PHP/authenticator)
+reads credentials from the handshake, and the kernel of
+[kariricode/framework](https://github.com/KaririCode-PHP/framework) can serve
+the messages of a connection with its flows; neither is required.
+
+## Features
+
+- **Server and event loop.** One process serves all clients with
+  non-blocking sockets. `start()` runs until `stop()`, which says Going Away
+  (1001) to every client; `listen()` and `tick()` let your own loop call it
+  round by round ([Usage](#usage),
+  [ADR-004](docs/adr/ADR-004-event-loop.md)).
+- **Handshake and origin policy.** Checks the upgrade request, refuses it
+  with a fixed 400, 403, 426 or 431, allows the origins you list, and selects
+  the first subprotocol the client offers that you support
+  ([ADR-005](docs/adr/ADR-005-handshake-validation.md)).
+- **Messages.** Text, always valid UTF-8, or binary, received whole even
+  when the client sent it in fragments
+  ([ADR-001](docs/adr/ADR-001-frame-protocol.md)).
+- **Connections and broadcast.** Each connection has an id, a state, the
+  handshake request and your own attributes; the pool finds one by id or
+  sends to all that a filter accepts ([Connections](#connections)).
+- **Closing.** Both sides of the closing handshake, a timeout for clients
+  that do not answer, and the close codes of the IANA registry; `onClose`
+  runs once per connection ([Connections](#connections)).
+- **Failures by category.** What a handler throws becomes a JSON error
+  message or a close code, by its kariricode/exception family
+  ([Connections](#connections),
+  [ADR-007](docs/adr/ADR-007-handler-failures-by-category.md)).
+- **Limits per client.** The size of the handshake, of a frame, of a message
+  and of the unsent output, each configurable ([Limits](#limits)).
+- **Protocol without a socket.** `Session` takes bytes and gives bytes, so
+  another event loop, or a test, can drive it; the frame parser, the frame
+  writer, the message assembler and the handshake negotiator also work alone
+  ([SPEC-001](docs/spec/SPEC-001-websocket-architecture.md)).
+- **Routing.** kariricode/router matches the path of the handshake and gives
+  its parameters ([Routing](#routing)).
+- **TLS settings for your own loop.** `TlsContext` turns kariricode/http's
+  TLS configuration, mutual TLS included, into a stream context and reads the
+  client's certificate; it needs ext-openssl. The built-in server speaks
+  plain TCP ([Limits](#limits)).
+- **Typed errors.** One exception class and one stable code per broken rule,
+  with the close code or the HTTP status it causes ([Errors](#errors)).
+
 ## Requirements
 
-Requires PHP 8.4. ext-openssl is suggested for `Integration\TlsContext`.
+- PHP ^8.4
+- `kariricode/exception`, `kariricode/http` and `kariricode/router`, which
+  Composer installs
+- ext-openssl, optional, for `Integration\TlsContext`
+- ext-pcntl, optional, to stop the server on a signal as the second example
+  does
 
 ## Installation
 
@@ -46,11 +123,19 @@ composer require kariricode/websocket
 
 ## Usage
 
+An echo server and its first client, in one file. It needs no other program:
+the script takes a free local port, connects to it and speaks the protocol
+byte by byte.
+
 ```php
-// illustrative — starts a server that runs until SIGTERM; needs ext-pcntl
+<?php
+
+declare(strict_types=1);
+
+require 'vendor/autoload.php';
+
 use KaririCode\WebSocket\Contract\Connection;
 use KaririCode\WebSocket\Contract\MessageHandler;
-use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
 use KaririCode\WebSocket\Core\Message\Message;
 use KaririCode\WebSocket\Core\Server\WebSocketServer;
 
@@ -60,7 +145,7 @@ final class EchoHandler implements MessageHandler
 
     public function onMessage(Connection $connection, Message $message): void
     {
-        $connection->send($message);
+        $connection->send(Message::text('You said: ' . $message->payload));
     }
 
     public function onClose(Connection $connection, int $code, string $reason): void {}
@@ -71,6 +156,35 @@ final class EchoHandler implements MessageHandler
     }
 }
 
+$server = new WebSocketServer(new EchoHandler());
+$server->listen('127.0.0.1', 0);   // port 0: any free port
+$client = stream_socket_client('tcp://' . $server->address());
+
+// What a browser sends for new WebSocket('ws://localhost/chat'), then the text "Hello", masked:
+fwrite($client, "GET /chat HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+    . "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n");
+fwrite($client, "\x81\x85" . 'mask' . ('Hello' ^ 'maskm'));
+
+for ($round = 0; $round < 5; ++$round) {
+    $server->tick();   // accepts the client, reads the message, writes the answer
+}
+
+$received = (string) fread($client, 8192);
+$server->stop();
+
+assert(str_starts_with($received, 'HTTP/1.1 101 Switching Protocols'));
+assert(str_contains($received, 'You said: Hello'));
+echo substr($received, strpos($received, "\r\n\r\n") + 6), PHP_EOL;   // You said: Hello
+```
+
+A real server runs until it is told to stop, and names the sites that may
+connect:
+
+```php
+// illustrative — starts a server that runs until SIGTERM; needs ext-pcntl
+use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
+use KaririCode\WebSocket\Core\Server\WebSocketServer;
+
 $server = new WebSocketServer(new EchoHandler(), new HandshakeNegotiator(allowedOrigins: ['https://app.example.com']));
 pcntl_async_signals(true);
 pcntl_signal(SIGTERM, static fn() => $server->stop());   // Going Away (1001) to every client
@@ -78,8 +192,9 @@ $server->start('0.0.0.0', 8080);
 ```
 
 A browser-facing server must list its origins: without the list, any site
-can open a connection with the user's cookies. `listen()` and `tick()` let
-an application drive the loop itself.
+can open a connection with the user's cookies. With the list, a client that
+sends no `Origin` is refused too. `listen()` and `tick()` let an application
+drive the loop itself.
 
 ## Connections
 
@@ -90,13 +205,16 @@ writes them as the socket takes them. `close($code, $reason)` starts the
 closing handshake. Attributes keep application data per connection:
 
 ```php
-// illustrative — a method of your MessageHandler
+// illustrative — a method of your MessageHandler; $this->connections is $server->connections()
 public function onOpen(Connection $connection): void
 {
     $connection->putAttribute('user', $this->auth->fromCookie($connection->request()->header('cookie')));
     $this->connections->broadcast(Message::text('someone joined'), static fn(Connection $c): bool => $c !== $connection);
 }
 ```
+
+The server creates the pool, so hand it to the handler once both exist, for
+example through a property: `$handler->connections = $server->connections();`.
 
 `onClose` runs once per connection with the client's close code and
 reason, 1005 when the client sent none, and 1006 when the connection ended
@@ -153,11 +271,28 @@ try {
 | `ServerOptions::$selectTimeout` | 0.2 s | longest wait of one round |
 | `ServerOptions::$readChunk` | 64 KiB | bytes read per client per round |
 
-The server runs in one process: handlers must return quickly, and
-`stream_select()` handles descriptors below `FD_SETSIZE` (1024 on common
-Linux builds). TLS (wss://) terminates in a reverse proxy, or in a loop of
-your own built on `Integration\TlsContext`, which turns kariricode/http's
-`TlsConfiguration` into a stream context.
+- **One process, one thread.** Handlers run inside the loop and must return
+  quickly: a slow query delays every client. A broadcast reaches the clients
+  of its own process only; between several processes, the application carries
+  the message, through Redis or a queue for example.
+- **Number of clients.** `stream_select()` handles descriptors below
+  `FD_SETSIZE` (1024 on common Linux builds). Nothing in the package limits
+  how many clients connect, or how fast: a proxy or the application does.
+- **No TLS in the server.** `wss://` terminates in a reverse proxy, or in a
+  loop of your own built on `Integration\TlsContext`, which turns
+  kariricode/http's `TlsConfiguration` into a stream context
+  ([ADR-004](docs/adr/ADR-004-event-loop.md)).
+- **No keep-alive and no idle timeout.** The server answers pings, but sends
+  one only when the application calls `ping()`, and the handler does not see
+  the pong. A client that never finishes its handshake, or that disappears
+  without closing the TCP connection, keeps its place until a write to it
+  fails or a proxy ends the connection.
+- **Authentication comes after the handshake.** `onOpen` runs once the
+  server has accepted the upgrade, so it refuses a user by closing the
+  connection, not with a 401. The handler is not told of handshakes that
+  the server refuses.
+- **Not implemented.** Extensions such as permessage-deflate, WebSocket over
+  HTTP/2 or HTTP/3, and a WebSocket client.
 
 ## Errors
 
@@ -223,7 +358,7 @@ are typed data only.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|
@@ -280,15 +415,13 @@ kariricode/router 6.0.1.
 
 ## Development
 
-Use the [admitted DevKit 1.14.0 release](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.14.0),
-verifying its signed tag, provenance, SHA-256 and attestation before installation.
-It embeds Specification 4.10.1 and its first-party E-099 cognitive rule,
-with the same method ceiling. The historical component declaration remains
-unchanged pending independent admission.
+The commands run on [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit):
+install once the `kcode` release that `.github/workflows/ci.yml` pins by
+version and SHA-256.
 
 ```bash
 composer install
-kcode init          # KaririCode DevKit 1.14.0: installs the pinned toolchain into .kcode/
+kcode init          # installs the pinned toolchain into .kcode/
 composer check      # style, PHPStan (max), Psalm (1), complexity, tests, mutation
 composer security   # composer audit (runtime and toolchain), secret scan
 composer perf-cachegrind   # the websocket-messages lane against its baseline (Valgrind; ADR-009)
