@@ -27,7 +27,7 @@
     },
     "require": {
         "php": "^8.4",
-        "kariricode/exception": "^2.1",
+        "kariricode/exception": "^3.0",
         "kariricode/http": "^6.0.1",
         "kariricode/router": "^6.0.1"
     },
@@ -60,7 +60,7 @@
                 "version": "5.0",
                 "level": 1
             },
-            "spec": "4.8.1",
+            "spec": "4.11.0",
             "error-code-range": "WS 1800–1899"
         },
         "branch-alias": {
@@ -104,7 +104,7 @@
         "test": "All suites (unit, conformance)",
         "phpstan": "PHPStan at level max",
         "psalm": "Psalm at errorLevel 1",
-        "complexity": "Specification 4.8.1 §13 budgets: cyclomatic, nesting, parameters",
+        "complexity": "Specification 4.11.0 §13 budgets: cyclomatic, nesting, parameters",
         "perf-audit": "Spec §13.3: loops whose cost grows with the square of their array",
         "perf-cachegrind": "Spec §13.4: the instructions of the websocket-messages lane against tools/quality/devkit-instructions.json (Valgrind)",
         "mutation": "Infection, MSI and covered MSI >= 80",

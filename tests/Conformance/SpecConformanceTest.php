@@ -389,7 +389,7 @@ final class SpecConformanceTest extends TestCase
         self::assertSame(
             [
                 'php' => '^8.4',
-                'kariricode/exception' => '^2.1',
+                'kariricode/exception' => '^3.0',
                 'kariricode/http' => '^6.0.1',
                 'kariricode/router' => '^6.0.1',
             ],
@@ -399,7 +399,7 @@ final class SpecConformanceTest extends TestCase
         self::assertArrayNotHasKey('require-dev', $composer, 'the toolchain comes from devkit.php (ADR-006)');
         self::assertSame(['version' => '1.3', 'level' => 1], $composer['extra']['kariricode']['arfa'], '§29.3 G4');
         self::assertSame(['version' => '5.0', 'level' => 1], $composer['extra']['kariricode']['asvs'], '§29.3 G4');
-        self::assertSame('4.8.1', $composer['extra']['kariricode']['spec'], 'E-044');
+        self::assertSame('4.11.0', $composer['extra']['kariricode']['spec'], 'E-044');
         self::assertSame('WS 1800–1899', $composer['extra']['kariricode']['error-code-range']);
     }
 

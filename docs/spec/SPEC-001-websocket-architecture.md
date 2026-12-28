@@ -1,6 +1,6 @@
 # SPEC-001 — kariricode/websocket Architecture
 
-**Version:** 6.0.0 · **Spec:** KaririCode 4.8.1 · **ARFA:** 1.3, level 1 · **ASVS:** 5.0, level 1
+**Version:** 6.1.0 · **Spec:** KaririCode 4.11.0 · **ARFA:** 1.3, level 1 · **ASVS:** 5.0, level 1
 **Date:** 2026-12-18 (first written 2026-03-03)
 
 ## 1. Scope
@@ -13,7 +13,7 @@ client can break is checked, and each failure has its own code (ADR-003).
 It is not a client, and it does not implement extensions
 (permessage-deflate) or TLS in its loop (§11).
 
-Dependencies: `kariricode/exception` ^2.1 (family bases, code table, the
+Dependencies: `kariricode/exception` ^3.0 (family bases, code table, the
 classification of a failure),
 `kariricode/http` ^6.0.1 (TLS settings and client certificates, imported only
 by `src/Integration`), `kariricode/router` ^6.0.1 (imported only by
