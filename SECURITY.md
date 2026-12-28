@@ -45,12 +45,15 @@ client in one process, and writes frames back.
 | Smuggled handshake fields: a repeated Host, Origin, Key or Version, a field without a colon, control characters | refused with 400 (1824, 1831); the request line must be exactly `GET <target> HTTP/1.1` |
 | Reflection of client data in responses or logs | refusals are fixed responses; exception messages are fixed text (E-047) |
 | A handler exception taking the server down | caught per callback: `onError`, then a message or a Close by the exception's category; any fault without a family gets Close 1011 (ADR-002, ADR-007) |
+| A client the application refused in `onOpen` keeps sending messages | every exception from `onOpen` ends the connection, and nothing that client sends reaches `onMessage` (ADR-007) |
 
 Out of scope, by design:
 
 - Authentication and authorisation: the application reads cookies or a
-  token from `HandshakeRequest` in `onOpen` and closes the connection when
-  they fail.
+  token from `HandshakeRequest` in `onOpen`, and refuses the client there by
+  closing the connection or by throwing: any exception from `onOpen` closes
+  it. An exception from `onMessage` that is answered with a message, such as
+  a `PermissionDenied`, refuses that message only.
 - Rate limits and limits on the number of connections: a reverse proxy or
   the application sets them.
 - TLS: a reverse proxy terminates it, or the application's own loop with
@@ -72,7 +75,7 @@ open connections. Requirement texts:
 | V2.2.1 input validation | 1 | handshake fields: the request line must be exactly `GET <target> HTTP/1.1`, and a repeated Host, Origin, Key or Version, a field without a colon or control characters are refused with 400 (1824, 1831); frames: unmasked client frames, reserved bits and opcodes, oversized or fragmented control frames, non-minimal lengths and a 64-bit length with the top bit set are refused with 1002 (1800–1807); text and close reasons that are not UTF-8 get 1007 | — | `aMalformedRequestIsRefused`, `anInvalidHandshakeIsRefused`, `aBrokenRuleFailsWithItsCodeAndCloseCode`, `textThatIsNotUtf8IsInvalidPayload`, `aReasonThatIsNotUtf8IsInvalidPayload` |
 | V4.4.1 WSS | 1 | `Integration\TlsContext` carries the TLS configuration when the application's loop terminates TLS | terminate TLS at a reverse proxy or with `TlsContext`; never serve `ws://` | `theTlsContextCarriesTheConfigurationWithoutCompression` |
 | V4.4.2 Origin check | 2 | `HandshakeNegotiator(allowedOrigins: [...])` refuses other origins with 403 (1830), comparing without regard to case | list the application's origins | `theOriginAllowListIsEnforced` |
-| V4.4.3, V4.4.4 WebSocket session tokens | 2 | `HandshakeRequest` exposes the cookies and headers of the handshake | authenticate in `onOpen` from the HTTPS session or a dedicated token, and close the connection when that fails | threat model (out of scope) |
+| V4.4.3, V4.4.4 WebSocket session tokens | 2 | `HandshakeRequest` exposes the cookies and headers of the handshake; every exception from `onOpen` ends the connection, before any message reaches `onMessage` (ADR-007) | authenticate in `onOpen` from the HTTPS session or a dedicated token, and close the connection or throw when that fails | `noMessageReachesAHandlerWhoseOnOpenFailed` |
 | V15.2.2 resource-demanding functionality | 2 | the handshake head is capped at 8192 bytes (431, 1820); frame and message lengths are checked against `maxPayloadSize` and `maxMessageSize` before the payload arrives (1009); a client that stops reading is dropped above `maxBufferedOutput` (16 MiB); a client that ignores Close is dropped after `closeTimeout`; the frames of one read are parsed by offset, so a burst of small frames costs time linear in its size (ADR-009) | limit connections and rates at a reverse proxy | `aReadOfManyFramesKeepsTheCutFrameForTheNextRead`, `aHeadAboveTheLimitIsRefusedWithOrWithoutItsEnd`, `theLimitIsEnforcedBeforeThePayloadArrives`, `theLimitCountsEveryFragment`, `aClientThatStopsReadingIsDroppedAtTheOutputLimit`, `aClientThatIgnoresTheServersCloseIsDroppedAfterTheCloseTimeout` |
 | V16.5.1 generic error messages | 2 | refusals are fixed responses and exception messages are fixed text (E-047) | — | `aRejectionIsAFixedResponse` |
-| V16.5.3 fail securely | 2 | a handler exception is caught per callback: `onError`, then a message or a Close by the exception's category, and Close 1011 for any fault without a family (ADR-007); exceptions from `onError` and `onClose` do not escape | — | `aProtocolErrorClosesWithItsCode`, `aFailureOfTheConnectionClosesItWithTheCodeOfItsCategory`, `exceptionsFromOnErrorAndOnCloseDoNotEscape` |
+| V16.5.3 fail securely | 2 | a handler exception is caught per callback: `onError`, then a message or a Close by the exception's category, and Close 1011 for any fault without a family (ADR-007); an exception from `onOpen` always closes; exceptions from `onError` and `onClose` do not escape | — | `aProtocolErrorClosesWithItsCode`, `aFailureOfTheConnectionClosesItWithTheCodeOfItsCategory`, `noMessageReachesAHandlerWhoseOnOpenFailed`, `exceptionsFromOnErrorAndOnCloseDoNotEscape` |

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\WebSocket\Tests\Unit\Core\Server;
 
+use KaririCode\Contract\Exception\ClientSafe;
 use KaririCode\Contract\Exception\Conflict;
 use KaririCode\Contract\Exception\ContainerFailure;
 use KaririCode\Contract\Exception\DeadlineExceeded;
@@ -26,6 +27,7 @@ use KaririCode\WebSocket\Core\Server\Session;
 use KaririCode\WebSocket\Enum\CloseCode;
 use KaririCode\WebSocket\Enum\ConnectionState;
 use KaririCode\WebSocket\Exception\FrameException;
+use KaririCode\WebSocket\Exception\TextNotUtf8Exception;
 use KaririCode\WebSocket\Exception\WsCode;
 use KaririCode\WebSocket\Tests\Support\Client;
 use KaririCode\WebSocket\Tests\Support\RecordingHandler;
@@ -40,6 +42,9 @@ use PHPUnit\Framework\TestCase;
 final class SessionTest extends TestCase
 {
     private const string ACCEPTED = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " . Client::ACCEPT . "\r\n\r\n";
+
+    /** Close 1008, the end of an opening the application refused. */
+    private const string REFUSED = "\x88\x12\x03\xF0Policy Violation";
 
     private ConnectionPool $pool;
 
@@ -461,7 +466,7 @@ final class SessionTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{\Throwable, string}>
+     * @return iterable<string, array{\Throwable, non-empty-string}>
      */
     public static function failuresOfTheConnection(): iterable
     {
@@ -539,8 +544,11 @@ final class SessionTest extends TestCase
         self::assertSame(ConnectionState::Closing, $session->connection()?->state());
     }
 
+    // ── A failed opening (ADR-007): every exception from onOpen ends the connection ──
+
     #[Test]
-    public function aFaultTheClientCanActOnInOnOpenFollowsTheHandshake(): void
+    #[Group('fail-closed')]
+    public function aFaultTheClientCanActOnInOnOpenIsAnsweredAndThenClosed(): void
     {
         $handler = new RecordingHandler(onOpen: static function (): void {
             throw new class ('The room does not exist.') extends \RuntimeException implements NotFound {};
@@ -550,8 +558,130 @@ final class SessionTest extends TestCase
         $session->receive(Client::handshake());
 
         $json = '{"error":{"code":"NOT_FOUND","message":"The room does not exist."}}';
-        self::assertSame(self::ACCEPTED . "\x81" . chr(strlen($json)) . $json, $session->pending());
-        self::assertSame(ConnectionState::Open, $session->connection()?->state());
+        self::assertSame(self::ACCEPTED . "\x81" . chr(strlen($json)) . $json . self::REFUSED, $session->pending());
+        self::assertSame(ConnectionState::Closing, $session->connection()?->state());
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable, non-empty-string, bool}> the failure, the Close, and whether a message comes before it
+     */
+    public static function failuresOfTheOpening(): iterable
+    {
+        foreach (self::faultsTheClientCanActOn() as $name => [$failure]) {
+            yield $name . ': 1008 after the message' => [$failure, self::REFUSED, true];
+        }
+
+        foreach (self::failuresOfTheConnection() as $name => [$failure, $close]) {
+            yield $name => [$failure, $close, false];
+        }
+
+        yield 'Configuration: 1011' => [TextNotUtf8Exception::forMessage(), "\x88\x10\x03\xF3Internal Error", false];
+        yield 'ContainerFailure: 1011' => [new class ('not built') extends \RuntimeException implements ContainerFailure {}, "\x88\x10\x03\xF3Internal Error", false];
+    }
+
+    /**
+     * @param non-empty-string $close
+     */
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('failuresOfTheOpening')]
+    public function noMessageReachesAHandlerWhoseOnOpenFailed(\Throwable $failure, string $close, bool $answered): void
+    {
+        $handler = new RecordingHandler(onOpen: static function () use ($failure): void {
+            throw $failure;
+        });
+        $session = $this->session($handler);
+
+        $session->receive(Client::handshake() . Client::text('sent with the handshake'));
+
+        $output = $session->pending();
+        self::assertStringStartsWith(self::ACCEPTED, $output);
+        self::assertStringEndsWith($close, $output);
+        self::assertSame($answered, str_contains($output, '{"error":{"code":"' . Category::of($failure)->value . '"'));
+        self::assertSame([$failure], $handler->errors);
+
+        $session->written(strlen($output));
+        $session->receive(Client::text('sent before the Close arrived') . Client::frame(0x9, 'ping'));
+        self::assertSame('', $session->pending(), 'neither an answer nor a pong after the Close');
+        self::assertSame(['open', 'error'], $handler->events);
+
+        $session->receive(Client::close(1008));
+        self::assertTrue($session->isDone());
+        $session->end();
+        self::assertSame(['open', 'error', 'close'], $handler->events);
+        self::assertSame([[1008, '']], $handler->closes, 'onClose runs once');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aRefusedClientThatIgnoresTheCloseIsDroppedAfterTheTimeout(): void
+    {
+        $handler = $this->refusing();
+        $session = $this->opened($handler);
+        $session->written(strlen($session->pending()));
+
+        $session->tick(10.0, 5.0);
+        $session->receive(Client::text('still here'));
+        $session->tick(15.0, 5.0);
+
+        self::assertTrue($session->isDone());
+        $session->end();
+        self::assertSame(['open', 'error', 'close'], $handler->events);
+        self::assertSame([[1006, '']], $handler->closes);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aFailedOpeningClosesAlthoughOnErrorThrowsToo(): void
+    {
+        $handler = $this->refusing(failOnError: true);
+        $session = $this->session($handler);
+
+        $session->receive(Client::handshake() . Client::text('sent with the handshake'));
+
+        self::assertStringEndsWith(self::REFUSED, $session->pending());
+        self::assertSame(ConnectionState::Closing, $session->connection()?->state());
+        self::assertSame(['open', 'error'], $handler->events);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aFailedOpeningClosesAlthoughItsTextCannotBeRead(): void
+    {
+        $handler = new RecordingHandler(onOpen: static function (): void {
+            throw new class ('members only') extends \RuntimeException implements ClientSafe, PermissionDenied {
+                #[\Override]
+                public function clientMessage(): string
+                {
+                    throw new \LogicException('no translation');
+                }
+            };
+        });
+        $session = $this->session($handler);
+
+        try {
+            $session->receive(Client::handshake() . Client::text('sent with the handshake'));
+        } catch (\LogicException) {
+            // An event loop that goes on after the error of clientMessage().
+        }
+
+        $session->receive(Client::text('sent before the Close arrived'));
+
+        self::assertSame(self::ACCEPTED . self::REFUSED, $session->pending());
+        self::assertSame(['open', 'error'], $handler->events);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function onErrorMayChooseTheCloseOfAFailedOpening(): void
+    {
+        $session = $this->session($this->refusing(onError: static function (Connection $connection): void {
+            $connection->close(4403, 'members only');
+        }));
+
+        $session->receive(Client::handshake());
+
+        self::assertSame(self::ACCEPTED . "\x88\x0E\x11\x33members only", $session->pending(), 'one Close and no message');
     }
 
     #[Test]
@@ -576,6 +706,22 @@ final class SessionTest extends TestCase
         $session->written(9);
 
         self::assertSame(substr(self::ACCEPTED, 9), $session->pending());
+    }
+
+    /**
+     * A handler that authorizes in onOpen and throws PermissionDenied.
+     *
+     * @param (\Closure(Connection, \Throwable): void)|null $onError
+     */
+    private function refusing(bool $failOnError = false, ?\Closure $onError = null): RecordingHandler
+    {
+        return new RecordingHandler(
+            onOpen: static function (): void {
+                throw new class ('members only') extends \RuntimeException implements PermissionDenied {};
+            },
+            failOnError: $failOnError,
+            onError: $onError,
+        );
     }
 
     private function session(RecordingHandler $handler, HandshakeNegotiator $negotiator = new HandshakeNegotiator(), ServerOptions $options = new ServerOptions()): Session

@@ -12,6 +12,10 @@ use KaririCode\WebSocket\Core\Message\Message;
  * client breaks the protocol or a handler throws, and onClose() exactly
  * once at the end, with the close code (1005 when the client sent none,
  * 1006 when the TCP connection dropped without a close) and reason.
+ * onOpen() refuses a client by closing the connection or by throwing: any
+ * exception from it goes to onError() and ends the connection, and no
+ * message of that client reaches onMessage(). An exception from onMessage()
+ * ends the connection only when its category says so (ADR-007).
  *
  * ARFA 1.3: P2 (the last stage of the read path). Spec V4.3.3: interface.
  *
@@ -48,7 +52,7 @@ use KaririCode\WebSocket\Core\Message\Message;
  * assert($connection->takeOutput() === "\x81\x08order 42");
  * ```
  *
- * References: RFC 6455 §7.1.5, §7.1.6, §7.4.1; ADR-002.
+ * References: RFC 6455 §7.1.5, §7.1.6, §7.4.1; ADR-002, ADR-007.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-7.1.5
  *

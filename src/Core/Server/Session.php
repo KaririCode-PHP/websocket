@@ -35,7 +35,10 @@ use KaririCode\WebSocket\Exception\HandshakeException;
  * (ADR-007): a fault the client can act on travels as a message
  * (Message::failure()) and the connection stays open; Unauthenticated
  * closes with 1008, Runtime with 1013, and any other fault of the server,
- * or a failure of this package that the handler caused, with 1011.
+ * or a failure of this package that the handler caused, with 1011. An
+ * exception from onOpen always ends the connection: where the category is
+ * answered with a message, a Close 1008 follows it, and nothing the client
+ * sends reaches onMessage.
  *
  * ARFA 1.3: P2 (bytes → frames → messages → handler, and back). Spec
  * V4.3.3: final; the per-connection state lives here, the I/O in
@@ -216,9 +219,7 @@ final class Session
         $connection = new WebSocketConnection(id: bin2hex(random_bytes(8)), remoteAddress: $this->remoteAddress, request: $request, subprotocol: $response->subprotocol);
         $this->connection = $connection;
         $this->context->pool->add($connection);
-        $this->deliver($connection, function () use ($connection): void {
-            $this->context->handler->onOpen($connection);
-        });
+        $this->open($connection);
         $this->frames($connection);
     }
 
@@ -274,9 +275,7 @@ final class Session
         }
 
         if ($message !== null) {
-            $this->deliver($connection, function () use ($connection, $message): void {
-                $this->context->handler->onMessage($connection, $message);
-            });
+            $this->deliver($connection, $message);
         }
     }
 
@@ -305,24 +304,40 @@ final class Session
     }
 
     /**
-     * Runs a handler callback; an exception from it goes to onError, then is
-     * answered by its category. onError may close the connection itself, and
-     * then no message follows.
-     *
-     * @param \Closure(): void $callback
+     * A connection whose onOpen failed was never opened for the application,
+     * so it ends whatever the category: 1008 follows an answer that left it
+     * open, and close() changes nothing on a connection that is closing.
      */
-    private function deliver(WebSocketConnection $connection, \Closure $callback): void
+    private function open(WebSocketConnection $connection): void
     {
         try {
-            $callback();
+            $this->context->handler->onOpen($connection);
         } catch (\Throwable $e) {
-            $this->notify($connection, $e);
+            try {
+                $this->answer($connection, $e);
+            } finally {
+                $connection->close(CloseCode::PolicyViolation, CloseCode::PolicyViolation->reason());
+            }
+        }
+    }
+
+    private function deliver(WebSocketConnection $connection, Message $message): void
+    {
+        try {
+            $this->context->handler->onMessage($connection, $message);
+        } catch (\Throwable $e) {
             $this->answer($connection, $e);
         }
     }
 
+    /**
+     * Gives an exception from a handler to onError, then answers it by its
+     * category. onError may close the connection itself, and then no message
+     * follows.
+     */
     private function answer(WebSocketConnection $connection, \Throwable $error): void
     {
+        $this->notify($connection, $error);
         $close = self::closeCodeFor($error);
 
         if ($close !== null) {

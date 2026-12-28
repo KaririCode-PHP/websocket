@@ -56,7 +56,7 @@ the protocol.
 | push an event to every client, or to one room | the connection pool's broadcast with a filter | [Connections](#connections) |
 | serve several channels on one port, such as `/chat/{room}` | the kariricode/router bridge | [Routing](#routing) |
 | keep other sites from using your visitors' cookies | the list of allowed origins | [Usage](#usage) |
-| send field errors to the client and keep the connection open | exceptions of the kariricode/exception families | [Connections](#connections) |
+| send field errors to the client and keep the connection open | exceptions of the kariricode/exception families, thrown in `onMessage` | [Connections](#connections) |
 | run the protocol in an event loop you already have | a session without a socket | [Features](#features) |
 
 What stays in your application: identifying the user (from a cookie or a
@@ -196,6 +196,10 @@ can open a connection with the user's cookies. With the list, a client that
 sends no `Origin` is refused too. `listen()` and `tick()` let an application
 drive the loop itself.
 
+`onOpen` is the place to identify the user and to refuse one: close the
+connection there, or throw. An exception from `onOpen` always ends the
+connection, and no message of that client reaches `onMessage`.
+
 ## Connections
 
 A handler sees a `Connection`: its id, state, remote address, the handshake
@@ -223,12 +227,12 @@ or in `stop()`, it hears the server's code, such as 1002 or 1001. An exception f
 `onError`, the loop goes on, and the exception's kariricode/contract family
 decides the answer (ADR-007):
 
-| Failure | Answer |
-|---|---|
-| Validation, Protocol, NotFound, PermissionDenied, Conflict, ResourceExhausted, DeadlineExceeded | a text message; the connection stays open |
-| Unauthenticated | Close 1008 |
-| Runtime | Close 1013 |
-| Configuration, ContainerFailure, any other Throwable, and a send on a connection that is no longer open | Close 1011 |
+| Failure | From `onMessage` | From `onOpen` |
+|---|---|---|
+| Validation, Protocol, NotFound, PermissionDenied, Conflict, ResourceExhausted, DeadlineExceeded | a text message; the connection stays open | the same text message, then Close 1008 |
+| Unauthenticated | Close 1008 | Close 1008 |
+| Runtime | Close 1013 | Close 1013 |
+| Configuration, ContainerFailure, any other Throwable, and a send on a connection that is no longer open | Close 1011 | Close 1011 |
 
 The message is `Message::failure()`, JSON in the shape
 `{"error":{"code":"NOT_FOUND","message":"The invoice does not exist.","reason":"INV_7210"}}`;
@@ -297,7 +301,7 @@ try {
   other names the call fails, and `onError` receives the PHP error instead.
 - **Authentication comes after the handshake.** `onOpen` runs once the
   server has accepted the upgrade, so it refuses a user by closing the
-  connection, not with a 401. The handler is not told of handshakes that
+  connection or by throwing, not with a 401. The handler is not told of handshakes that
   the server refuses ([ADR-005](docs/adr/ADR-005-handshake-validation.md)).
 - **Not implemented.** Extensions such as permessage-deflate
   ([ADR-001](docs/adr/ADR-001-frame-protocol.md)), WebSocket over HTTP/2 or
@@ -384,6 +388,15 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 The 70 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Upgrading
+
+### From 6.0
+
+Every exception from `onOpen` now ends the connection. In 6.0, one that is
+answered with a message, such as a `NotFound` or a `PermissionDenied`, left
+it open; now Close 1008 (Policy Violation) follows the message. To keep such
+a client, catch the exception inside `onOpen` and send the answer yourself:
+`$connection->send(Message::failure(Failure::of($e)))`. Exceptions from
+`onMessage` are answered as before.
 
 ### From 5.x
 

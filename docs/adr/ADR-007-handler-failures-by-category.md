@@ -93,3 +93,32 @@ Configuration failures, so their family gives the 1011 close by itself and
 `Session` drops their special case. A `ConnectionException` thrown from a
 handler still closes with 1011 whatever its family. The table above is
 unchanged.
+
+## Amendment (6.1.0, 2026-12-28)
+
+Every exception from `onOpen` ends the connection. Until 6.0, one that is
+answered with a message left it open, as one from `onMessage` does. But an
+application that authorizes in `onOpen` refuses a client there, by a
+`PermissionDenied` or a quota that is used up, and the next message of that
+client still reached `onMessage`. A connection whose `onOpen` failed was
+never opened for the application, so it does not stay open.
+
+| Category of the exception from `onOpen` | Answer |
+|---|---|
+| Validation, Protocol, NotFound, PermissionDenied, Conflict, ResourceExhausted, DeadlineExceeded | the text message, then Close 1008 (Policy Violation) |
+| Unauthenticated | Close 1008 (Policy Violation) |
+| Runtime | Close 1013 (Try Again Later) |
+| Configuration, ContainerFailure, a Throwable with no family | Close 1011 (Internal Error) |
+
+- `onError` still comes first. When it closes the connection itself, its
+  close code stays and no message follows.
+- What the client sent with its handshake, or sends before the Close
+  arrives, is discarded. `onClose` runs once, after the client's Close or at
+  `closeTimeout`, as for any other close by the server.
+- An application that wants to keep a client after a failure in `onOpen`
+  catches the exception there and sends `Message::failure()` itself.
+- The table of the decision still holds for `onMessage`.
+
+Rejected: closing only for `PermissionDenied`. A missing room or a used-up
+quota refuses the client just as much, and the application would have to know
+which exceptions are safe to throw.

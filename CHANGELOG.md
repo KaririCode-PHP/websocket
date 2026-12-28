@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Every exception from `onOpen` ends the connection, and no message of that
+  client reaches `onMessage`. An exception that is answered with a message,
+  such as a `PermissionDenied`, used to leave the connection open; Close 1008
+  now follows the message (ADR-007, amended). The README's "From 6.0" says
+  how to keep such a client.
+
 ### Changed
 
 - Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive

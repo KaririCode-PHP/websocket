@@ -147,7 +147,9 @@ DeadlineExceeded as a text message (`Message::failure()`), the connection
 staying open; Unauthenticated with Close 1008; Runtime with Close 1013;
 Configuration failures, among them an `InvalidMessageException` the
 handler caused (ADR-008), any other Throwable, and a `ConnectionException`
-the handler caused, with Close 1011. `onClose` runs
+the handler caused, with Close 1011. An exception from `onOpen` always ends
+the connection: Close 1008 follows the text message, and no data frame of
+that client reaches `onMessage`. `onClose` runs
 once per opened connection (ADR-002).
 
 ## 7. Closing
@@ -160,7 +162,8 @@ once per opened connection (ADR-002).
 | Server `close($code)`, client answers | Close `$code` | the client's code | closed after the answer |
 | Server `close($code)`, no answer in `closeTimeout` | Close `$code` | 1006 | closed at the timeout |
 | Protocol error | Close 1002, 1007 or 1009 | the same code | closed |
-| Handler exception the client can act on | a text message (ADR-007) | — | open |
+| `onMessage` exception the client can act on | a text message (ADR-007) | — | open |
+| `onOpen` exception the client can act on | a text message, then Close 1008 (ADR-007) | the client's answer, or 1006 | closed |
 | Handler exception: Unauthenticated, Runtime, other | Close 1008, 1013 or 1011 | the client's answer, or 1006 | closed |
 | `WebSocketServer::stop()` | Close 1001 | 1001 | closed |
 | TCP lost or reset | nothing | 1006 | closed |
