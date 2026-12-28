@@ -251,9 +251,9 @@ final class WebSocketServerTest extends TestCase
         self::assertCount(1, $server->connections());
     }
 
-    /** A loop of the application that calls tick() once for each of its events sends no less than the socket takes. */
+    /** A loop of the application that calls tick() once for each of its events keeps a client that reads at full speed. */
     #[Test]
-    public function oneRoundWritesAllTheSocketTakes(): void
+    public function oneRoundPerEventKeepsAFastReader(): void
     {
         $server = $this->server(new RecordingHandler());
         $client = $this->opened($server);
@@ -266,6 +266,32 @@ final class WebSocketServerTest extends TestCase
         }
 
         self::assertCount(1, $server->connections());
+    }
+
+    /** A socket that is filled to the last byte takes nothing for a long time, so a slow reader would look like one that stopped. */
+    #[Test]
+    public function aSteadySlowReaderIsKeptWhileTheConnectionCloses(): void
+    {
+        $handler = new RecordingHandler(onMessage: static function (Connection $connection): void {
+            $connection->send(Message::binary(str_repeat('x', 12_000_000)));
+            $connection->close();
+        });
+        $server = $this->server($handler, options: new ServerOptions(selectTimeout: 0.01, closeTimeout: 1.0));
+        $client = $this->opened($server);
+
+        fwrite($client, Client::text('x'));
+        $start = microtime(true);
+        $read = 0;
+
+        while (($elapsed = microtime(true) - $start) < 2.5) {
+            $server->tick();
+
+            if ($read < $elapsed * 600_000) {   // 600 KB per second
+                $read += strlen((string) fread($client, 8192));
+            }
+        }
+
+        self::assertSame([], $handler->closes);
     }
 
     #[Test]

@@ -96,12 +96,15 @@ so a client that stopped reading before the Close kept its place, with up to
   holds only shrinks.
 
 A round writes to each socket in steps of 256 KiB, through the new
-`Session::chunk()` and `unsent()`, until the socket takes less than a whole
-step. Before, each partial write copied all the output that was left, so a
+`Session::chunk()` and `unsent()`, while `stream_select()` reports room for
+more. Before, each partial write copied all the output that was left, so a
 large output for a slow reader cost time quadratic in its size and delayed the
 other clients. Rejected: one step per round. A loop of the application that
 calls `tick()` once per event would pile up output for a client that reads at
-full speed, and disconnect it. Written in steps of 64 KiB, 16 MiB
+full speed, and disconnect it. Rejected too: writing until the socket is full.
+It then takes nothing more until about 950 KB have left (loopback, Linux), so
+`closeTimeout` would cut off clients that read less than about 190 KB/s.
+Written in steps of 64 KiB, 16 MiB
 took 2.1 s of copying and now takes 0.2 s (PHP 8.4.21). `Session` keeps
 the position it has written to and cuts its buffer when half of it has left,
 so it may hold as many bytes that were already sent as it still has to send.
