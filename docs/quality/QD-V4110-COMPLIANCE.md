@@ -1,12 +1,12 @@
 # QD-V4110-COMPLIANCE: kariricode/websocket
 
 Quality record of version 6.1.0 against KaririCode Specification 4.11.0 (§29.4).
-The gates ran on 2026-12-28 on revision [`a778c08be`](https://github.com/KaririCode-PHP/websocket/commit/a778c08beef96fbf9cad145e83aa3b49020b8433),
+The gates ran on 2026-12-28 on revision [`b75353745`](https://github.com/KaririCode-PHP/websocket/commit/b75353745d64d10c75ea6590f114af64da185ab3),
 with PHP 8.4.29, the official KaririCode DevKit 1.15.0 (`kcode.phar`, SHA-256
 `27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a`) and the tools locked in `devkit.lock`.
 The commits after it add these results and corrections of documents, and change nothing else.
 
-- **Status: FAIL** (G1, G4 and G5)
+- **Status: PASS** (G1, G4 and G5)
 
 **Standards:** Specification 4.11.0; ARFA 1.3 level 1; ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`).
 
@@ -33,7 +33,7 @@ in this file: the GitHub release carries its evidence.
 
 ## Reproduction
 
-[CI run 52395507469](https://github.com/KaririCode-PHP/websocket/actions/runs/52395507469) ran every check above except coverage and the instruction counts,
+[CI run 52397901335](https://github.com/KaririCode-PHP/websocket/actions/runs/52397901335) ran every check above except coverage and the instruction counts,
 which CI does not repeat. Coverage ran on the same revision in a container without network, with PCOV for lines and Xdebug for branches, PHP 8.4.27: `kcode test --coverage`, and PHPUnit with `--path-coverage`.
 The instruction counts ran in a container without network, with Valgrind 3.24.0 and PHP 8.4.28, the build of the baseline.
 
