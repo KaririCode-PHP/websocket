@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Documentation
+
+- The README, under *Compatibility*, ADR-004 and ADR-007 name what 6.1.0 refuses
+  and 6.0.1 accepted as exceptions to the compatibility promise: a client after
+  any exception from `onOpen`, a closing client that takes no output for
+  `closeTimeout`, and, in a server loop built on `TlsContext`, TLS below 1.2 and
+  suites that are not recommended.
+
 ## [6.1.0] — 2026-12-28
 
 ### Security

@@ -126,3 +126,12 @@ never opened for the application, so it does not stay open.
 Rejected: closing only for `PermissionDenied`. A missing room or a used-up
 quota refuses the client just as much, and the application would have to know
 which exceptions are safe to throw.
+
+## Amendment (6.1.0, 2026-12-28): an exception to the promise
+
+6.0.1 left the connection open after an exception from `onOpen` that is
+answered with a message. KaririCode Specification 4.11.0 §32.3 does not allow a
+minor version to narrow what it accepts, and makes no exception for security.
+The Close 1008 is therefore an exception of this package, and the README names
+it under *Compatibility*. It does not wait for 7.0, because until then a client
+that the application had refused stayed connected.

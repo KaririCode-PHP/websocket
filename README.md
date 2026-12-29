@@ -407,6 +407,14 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 The 70 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
+6.1.0 makes three exceptions, for security. [From 6.0](#from-60) says more about the first two:
+
+- Every exception from `onOpen` ends the connection. In 6.0.1, one that is answered with a message, such as a `NotFound` or a `PermissionDenied`, left it open; now Close 1008 follows the message. To keep the client, catch the exception inside `onOpen` ([ADR-007](docs/adr/ADR-007-handler-failures-by-category.md)).
+- `closeTimeout` also disconnects a client that takes no output while its connection is closing, and the rest of the output is lost. 6.0.1 kept the connection until TCP failed. Raise `closeTimeout` when your clients read slowly, and give it a few seconds at least ([ADR-004](docs/adr/ADR-004-event-loop.md)).
+- A server loop of your own that uses `TlsContext` refuses TLS 1.0 and 1.1 and, over TLS 1.2, a client that has none of the suites of `TlsConfiguration::RECOMMENDED_CIPHERS`. The change comes from kariricode/http 6.3, which Composer installs with 6.1.0; before, PHP and the system decided both. Name other suites with `withCipherList()` ([kariricode/http](https://github.com/KaririCode-PHP/http#upgrading-from-62), [ADR-004](docs/adr/ADR-004-event-loop.md)).
+
+They did not wait for 7.0, because until then a client that `onOpen` had refused stayed connected, one that had stopped reading kept its place in the server, and a `wss://` connection could use a suite that RFC 9325 does not recommend.
+
 ## Upgrading
 
 ### From 6.0

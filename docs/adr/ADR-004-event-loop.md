@@ -109,3 +109,22 @@ took 2.1 s of copying and now takes 0.2 s (PHP 8.4.21). `Session` keeps
 the position it has written to and cuts its buffer when half of it has left,
 so it may hold as many bytes that were already sent as it still has to send.
 `pending()` still returns the whole rest, for a caller's own loop.
+
+## Amendment (6.1.0, 2026-12-28): exceptions to the promise
+
+6.1.0 refuses two kinds of clients that 6.0.1 served:
+
+- A closing client that takes no output for `closeTimeout` is disconnected.
+  6.0.1 kept it until TCP failed. A `closeTimeout` of zero or of a fraction of a
+  second, which lost no output there, now needs a few seconds.
+- 6.1.0 needs kariricode/http 6.3, the first version for kariricode/exception 3.
+  Its `TlsConfiguration` gives `Integration\TlsContext` TLS 1.2 as the minimum
+  and, over TLS 1.2, the suites of `RECOMMENDED_CIPHERS`. Before, PHP and the
+  system decided both. `withCipherList()` names other suites.
+
+KaririCode Specification 4.11.0 §32.3 does not allow a minor version to narrow
+what it accepts, and makes no exception for security. Both are therefore
+exceptions of this package, and the README names them under *Compatibility*.
+They do not wait for 7.0, because until then a client that had stopped reading
+kept its place and its unsent output in the server, and a `wss://` connection
+could use a suite that RFC 9325 does not recommend.
