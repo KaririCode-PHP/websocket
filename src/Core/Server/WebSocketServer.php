@@ -29,7 +29,8 @@ use KaririCode\WebSocket\Exception\BindFailedException;
  * the loop). TLS terminates in front of the server (a reverse proxy), or
  * the caller builds its own loop on Integration\TlsContext; the loop
  * itself speaks plain TCP. stream_select() handles descriptors below
- * FD_SETSIZE (1024 on common Linux builds): beyond a few hundred
+ * FD_SETSIZE (1024 on common Linux builds), so a client whose socket is
+ * numbered there or above is closed when it connects: beyond a few hundred
  * connections per process, an event loop extension or another runtime
  * fits better.
  *
@@ -250,8 +251,40 @@ final class WebSocketServer
             return;
         }
 
+        if (!self::isSelectable($client)) {
+            fclose($client);
+
+            return;
+        }
+
         stream_set_blocking($client, false);
         $this->clients[(int) $client] = [$client, new Session(self::text($peer), $this->context)];
+    }
+
+    /**
+     * Whether stream_select() can watch the socket. One numbered FD_SETSIZE
+     * or above makes it fail for every client, in each round, so the server
+     * would serve nobody and never see that clients left.
+     *
+     * @param resource $socket
+     */
+    private static function isSelectable(mixed $socket): bool
+    {
+        $read = [$socket];
+        $none = null;
+        $warning = '';
+        set_error_handler(static function (int $level, string $message) use (&$warning): bool {
+            $warning = $message;
+
+            return true;
+        });
+
+        try {
+            // [4] is EINTR: a signal ended the call, which says nothing about the socket
+            return stream_select($read, $none, $none, 0) !== false || str_contains($warning, '[4]');
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**

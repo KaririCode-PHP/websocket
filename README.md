@@ -291,8 +291,10 @@ try {
   the message, through Redis or a queue for example
   ([ADR-004](docs/adr/ADR-004-event-loop.md)).
 - **Number of clients.** `stream_select()` handles descriptors below
-  `FD_SETSIZE` (1024 on common Linux builds). Nothing in the package limits
-  how many clients connect, or how fast: a proxy or the application does.
+  `FD_SETSIZE` (1024 on common Linux builds). A client whose socket is numbered
+  there or above is closed when it connects, without an answer, and the others
+  are served. Nothing else in the package limits how many clients connect, or
+  how fast: a proxy or the application does.
 - **Memory.** The size limits above hold for each client, and there is no
   limit for all clients together. PHP ends the process, and every connection
   with it, when `memory_limit` is reached. A connection can hold almost twice

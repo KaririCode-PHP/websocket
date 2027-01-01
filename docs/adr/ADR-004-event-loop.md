@@ -128,3 +128,12 @@ exceptions of this package, and the README names them under *Compatibility*.
 They do not wait for 7.0, because until then a client that had stopped reading
 kept its place and its unsent output in the server, and a `wss://` connection
 could use a suite that RFC 9325 does not recommend.
+
+## Amendment (2027-01-01): a socket that select cannot watch
+
+One descriptor numbered `FD_SETSIZE` or above makes `stream_select()` fail for
+all of them. The loop read that failure as a round interrupted by a signal, so
+from then on it served nobody and never saw a client leave. `accept()` now asks
+`stream_select()` about each new socket, with a wait of 0 s, and closes one it
+cannot watch; kariricode/eventloop 6.1.0 refuses such a stream in the same way.
+The client gets no HTTP answer: the handshake has not been read yet.

@@ -6,6 +6,15 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- A client whose socket `stream_select()` cannot watch, numbered 1024 or above
+  on most builds, is closed when it connects, without an answer. Before, about
+  1,020 open connections made every round of the loop fail: the server used a
+  whole CPU, answered nobody, and did not recover when the clients left. No
+  authentication was needed. A process that may not open more than 1024 files
+  (`ulimit -n`) recovered by itself.
+
 ### Documentation
 
 - The README, under *Compatibility*, ADR-004 and ADR-007 name what 6.1.0 refuses
