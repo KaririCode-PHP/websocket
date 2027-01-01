@@ -19,6 +19,7 @@ use KaririCode\WebSocket\Tests\Support\Client;
 use KaririCode\WebSocket\Tests\Support\RecordingHandler;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -503,6 +504,63 @@ final class WebSocketServerTest extends TestCase
         $holder['server'] = $server;
 
         return [$server, $handler];
+    }
+
+    #[Group('fail-closed')]
+    #[RequiresFunction('posix_setrlimit')]
+    #[Test]
+    public function aClientAboveTheLimitOfSelectIsClosedAndTheOthersAreServed(): void
+    {
+        $handler = new RecordingHandler(onMessage: static function (Connection $connection, Message $message): void {
+            $connection->send(Message::text('echo: ' . $message->payload));
+        });
+        $server = $this->server($handler);
+        $client = $this->opened($server);
+        $files = self::filesUpToTheLimitOfSelect();
+        $this->expectOutputString('');
+        $level = error_reporting(E_ALL); // PHPUnit hides a warning that nobody handles; a server would log one for each client
+
+        try {
+            $oneTooMany = stream_socket_client('tcp://' . $server->address());
+            self::assertIsResource($oneTooMany);
+            $this->clients[] = $oneTooMany;
+            stream_set_timeout($oneTooMany, 2);
+            $server->tick();
+
+            self::assertSame('', fread($oneTooMany, 1));
+            self::assertTrue(feof($oneTooMany), 'closed when it connected');
+
+            fwrite($client, Client::text('hi'));
+            self::assertSame("\x81\x08echo: hi", $this->readBytes($server, $client, 10));
+        } finally {
+            error_reporting($level);
+            array_map(fclose(...), $files);
+        }
+
+        $this->opened($server);
+        self::assertCount(2, $server->connections(), 'below the limit again, a new client is served');
+    }
+
+    /** @return non-empty-list<resource> enough open files for the next descriptor to be numbered PHP_FD_SETSIZE or above */
+    private static function filesUpToTheLimitOfSelect(): array
+    {
+        $limits = posix_getrlimit(POSIX_RLIMIT_NOFILE);
+        self::assertIsArray($limits);
+        [$soft, $hard] = $limits; // each a number, or the word "unlimited"
+        $needed = PHP_FD_SETSIZE + 100;
+
+        if (is_int($soft) && $soft < $needed && !posix_setrlimit(POSIX_RLIMIT_NOFILE, $needed, is_int($hard) ? $hard : -1)) {
+            self::markTestSkipped('this process may not open ' . $needed . ' files');
+        }
+
+        $files = [];
+        for ($opened = 0; $opened <= PHP_FD_SETSIZE; ++$opened) {
+            $file = fopen('/dev/null', 'r');
+            self::assertIsResource($file);
+            $files[] = $file;
+        }
+
+        return $files;
     }
 
     private function server(RecordingHandler $handler, HandshakeNegotiator $negotiator = new HandshakeNegotiator(), ServerOptions $options = new ServerOptions(selectTimeout: 0.01)): WebSocketServer
