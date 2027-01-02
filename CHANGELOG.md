@@ -6,6 +6,16 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `kariricode/http` 7.0 is accepted beside 6.x. `TlsContext` works as before. With 7.0, a
+  `TlsConfiguration` with a pin that is not a SHA-256 digest is refused when it is built
+  (`InvalidFingerprintException`, 1769), and a broken answer that `HttpClient` gets inside a
+  handler (`UnparsableResponseException`, 1782) is a fault of the server, no longer one of
+  the client.
+
+## [6.1.1] — 2027-01-02
+
 ### Security
 
 - A client whose socket `stream_select()` cannot watch, numbered 1024 or above
@@ -20,14 +30,6 @@ follows [Semantic Versioning](https://semver.org/).
 - The server passes the arguments of `onClose()` by position, as those of the
   other callbacks. A handler that names its parameters differently, which PHP
   allows, got a PHP error in `onError()` instead of the call.
-
-### Changed
-
-- `kariricode/http` 7.0 is accepted beside 6.x. `TlsContext` works as before. With 7.0, a
-  `TlsConfiguration` with a pin that is not a SHA-256 digest is refused when it is built
-  (`InvalidFingerprintException`, 1769), and a broken answer that `HttpClient` gets inside a
-  handler (`UnparsableResponseException`, 1782) is a fault of the server, no longer one of
-  the client.
 
 ### Documentation
 
@@ -367,7 +369,8 @@ published:
   (ADR-002).
 - `require-dev`: the toolchain comes from `devkit.php`.
 
-[Unreleased]: https://github.com/KaririCode-PHP/websocket/compare/v6.1.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/websocket/compare/v6.1.1...HEAD
+[6.1.1]: https://github.com/KaririCode-PHP/websocket/compare/v6.1.0...v6.1.1
 [6.1.0]: https://github.com/KaririCode-PHP/websocket/compare/v6.0.1...v6.1.0
 [6.0.1]: https://github.com/KaririCode-PHP/websocket/compare/v6.0.0...v6.0.1
 [6.0.0]: https://github.com/KaririCode-PHP/websocket/compare/v5.0.0...v6.0.0
