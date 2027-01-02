@@ -15,6 +15,12 @@ follows [Semantic Versioning](https://semver.org/).
   authentication was needed. A process that may not open more than 1024 files
   (`ulimit -n`) recovered by itself.
 
+### Fixed
+
+- The server passes the arguments of `onClose()` by position, as those of the
+  other callbacks. A handler that names its parameters differently, which PHP
+  allows, got a PHP error in `onError()` instead of the call.
+
 ### Documentation
 
 - The README, under *Compatibility*, ADR-004 and ADR-007 name what 6.1.0 refuses

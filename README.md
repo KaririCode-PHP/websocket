@@ -318,9 +318,6 @@ try {
   off too. Over a loopback connection, as from a proxy on the same machine, a
   step was about 300 KB on Linux: with the default of 5 s, a client that reads
   less than about 60 KB/s loses the rest of a large output.
-- **Parameter names of `onClose`.** The server passes its arguments by name,
-  so a handler keeps the names `$connection`, `$code` and `$reason`. With
-  other names the call fails, and `onError` receives the PHP error instead.
 - **Authentication comes after the handshake.** `onOpen` runs once the
   server has accepted the upgrade, so it refuses a user by closing the
   connection or by throwing, not with a 401. The handler is not told of handshakes that
