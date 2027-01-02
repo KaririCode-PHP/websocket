@@ -15,6 +15,12 @@ follows [Semantic Versioning](https://semver.org/).
   authentication was needed. A process that may not open more than 1024 files
   (`ulimit -n`) recovered by itself.
 
+### Fixed
+
+- The server passes the arguments of `onClose()` by position, as those of the
+  other callbacks. A handler that names its parameters differently, which PHP
+  allows, got a PHP error in `onError()` instead of the call.
+
 ### Changed
 
 - `kariricode/http` 7.0 is accepted beside 6.x. `TlsContext` works as before. With 7.0, a

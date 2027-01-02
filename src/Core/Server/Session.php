@@ -470,7 +470,8 @@ final class Session
         $this->reported = true;
 
         try {
-            $this->context->handler->onClose(connection: $connection, code: $code, reason: $reason);
+            // By position, as the other callbacks: a handler may name its parameters differently
+            $this->context->handler->onClose(...[$connection, $code, $reason]);
         } catch (\Throwable $e) {
             $this->notify($connection, $e);
         }
