@@ -17,6 +17,7 @@ use KaririCode\Contract\Exception\Unauthenticated;
 use KaririCode\Contract\Exception\Validation;
 use KaririCode\Exception\Category;
 use KaririCode\WebSocket\Contract\Connection;
+use KaririCode\WebSocket\Contract\MessageHandler;
 use KaririCode\WebSocket\Core\Connection\ConnectionPool;
 use KaririCode\WebSocket\Core\Connection\WebSocketConnection;
 use KaririCode\WebSocket\Core\Handshake\HandshakeNegotiator;
@@ -482,6 +483,39 @@ final class SessionTest extends TestCase
         self::assertCount(1, $handler->errors);
     }
 
+    /** PHP lets an implementation rename the parameters of an interface. */
+    #[Test]
+    public function aHandlerMayNameItsParametersAsItLikes(): void
+    {
+        $handler = new class implements MessageHandler {
+            /** @var list<array{int, string}> */
+            public array $ends = [];
+
+            /** @var list<\Throwable> */
+            public array $failures = [];
+
+            public function onOpen(Connection $client): void {}
+
+            public function onMessage(Connection $client, Message $incoming): void {}
+
+            public function onClose(Connection $client, int $status, string $why): void
+            {
+                $this->ends[] = [$status, $why];
+            }
+
+            public function onError(Connection $client, \Throwable $failure): void
+            {
+                $this->failures[] = $failure;
+            }
+        };
+        $session = $this->opened($handler);
+
+        $session->receive(Client::close(1001, 'tab closed'));
+
+        self::assertSame([], $handler->failures);
+        self::assertSame([[1001, 'tab closed']], $handler->ends);
+    }
+
     /** ADR-007: an error the client can act on travels as a message; the connection stays open. */
     #[Test]
     public function aFaultTheClientCanActOnTravelsAsAMessage(): void
@@ -922,12 +956,12 @@ final class SessionTest extends TestCase
         );
     }
 
-    private function session(RecordingHandler $handler, HandshakeNegotiator $negotiator = new HandshakeNegotiator(), ServerOptions $options = new ServerOptions()): Session
+    private function session(MessageHandler $handler, HandshakeNegotiator $negotiator = new HandshakeNegotiator(), ServerOptions $options = new ServerOptions()): Session
     {
         return new Session('203.0.113.9:51234', new ServerContext($handler, $negotiator, $this->pool, $options));
     }
 
-    private function opened(RecordingHandler $handler, ServerOptions $options = new ServerOptions()): Session
+    private function opened(MessageHandler $handler, ServerOptions $options = new ServerOptions()): Session
     {
         $session = $this->session($handler, options: $options);
         $session->receive(Client::handshake());

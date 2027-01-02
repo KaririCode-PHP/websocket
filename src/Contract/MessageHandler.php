@@ -20,9 +20,9 @@ use KaririCode\WebSocket\Core\Message\Message;
  * ARFA 1.3: P2 (the last stage of the read path). Spec V4.3.3: interface.
  *
  * Preconditions: the methods should return quickly: they run inside the
- * server's event loop, which serves every connection. onClose() keeps the
- * parameter names $connection, $code and $reason: the server passes them
- * by name.
+ * server's event loop, which serves every connection. The server passes
+ * every argument by position, so a handler may name its parameters as it
+ * likes.
  *
  * Thread-safety: called from the event loop only.
  *
