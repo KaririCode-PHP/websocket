@@ -390,7 +390,7 @@ final class SpecConformanceTest extends TestCase
             [
                 'php' => '^8.4',
                 'kariricode/exception' => '^3.0',
-                'kariricode/http' => '^6.0.1',
+                'kariricode/http' => '^6.0.1 || ^7.0',
                 'kariricode/router' => '^6.0.1',
             ],
             $composer['require'],

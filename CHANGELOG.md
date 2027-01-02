@@ -15,6 +15,14 @@ follows [Semantic Versioning](https://semver.org/).
   authentication was needed. A process that may not open more than 1024 files
   (`ulimit -n`) recovered by itself.
 
+### Changed
+
+- `kariricode/http` 7.0 is accepted beside 6.x. `TlsContext` works as before. With 7.0, a
+  `TlsConfiguration` with a pin that is not a SHA-256 digest is refused when it is built
+  (`InvalidFingerprintException`, 1769), and a broken answer that `HttpClient` gets inside a
+  handler (`UnparsableResponseException`, 1782) is a fault of the server, no longer one of
+  the client.
+
 ### Documentation
 
 - The README, under *Compatibility*, ADR-004 and ADR-007 name what 6.1.0 refuses
