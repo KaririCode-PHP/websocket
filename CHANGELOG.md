@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.1.1] — 2027-01-02
+
 ### Security
 
 - A client whose socket `stream_select()` cannot watch, numbered 1024 or above
@@ -359,7 +361,8 @@ published:
   (ADR-002).
 - `require-dev`: the toolchain comes from `devkit.php`.
 
-[Unreleased]: https://github.com/KaririCode-PHP/websocket/compare/v6.1.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/websocket/compare/v6.1.1...HEAD
+[6.1.1]: https://github.com/KaririCode-PHP/websocket/compare/v6.1.0...v6.1.1
 [6.1.0]: https://github.com/KaririCode-PHP/websocket/compare/v6.0.1...v6.1.0
 [6.0.1]: https://github.com/KaririCode-PHP/websocket/compare/v6.0.0...v6.0.1
 [6.0.0]: https://github.com/KaririCode-PHP/websocket/compare/v5.0.0...v6.0.0
